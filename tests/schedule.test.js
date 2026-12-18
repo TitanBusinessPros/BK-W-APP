@@ -74,3 +74,10 @@ test('the current problems list excludes deleted or invalid records and shows ne
   const recent = { ...old, id: 'recent', title: 'Broken chair', reportedAt: 456 };
   assert.deepEqual(visibleProblems({ old, recent, gone: { id: 'gone', deleted: true }, bad: { title: '' } }).map((problem) => problem.id), ['recent', 'old']);
 });
+
+test('solutions are optional for old records, bounded, and required before marking resolved', () => {
+  const problem = { id: 'handle', title: 'Loose handle', description: '', reportedAt: 1, reportedBy: 'Alex' };
+  assert.equal(validateProblem(problem), true);
+  assert.equal(validateProblem({ ...problem, solution: 'Tighten screws', status: 'resolved', solutionBy: 'Alex', solutionAt: 2 }), true);
+  for (const invalid of [{ status: 'resolved' }, { solution: 'x'.repeat(1001) }, { status: 'unknown' }, { solutionAt: -1 }, { solutionBy: 'x'.repeat(101) }]) assert.equal(validateProblem({ ...problem, ...invalid }), false);
+});

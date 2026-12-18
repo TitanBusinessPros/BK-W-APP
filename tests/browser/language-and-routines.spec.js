@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures.js';
 
 async function addHourly(page, title = 'Hourly entrance check') {
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
@@ -18,7 +18,7 @@ test('language toggle translates the UI and starter tasks, preserves work, and p
   await expect(page.getByRole('button', { name: 'Español', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('checkbox', { name: 'Limpiar y preparar las mesas', exact: true })).toBeChecked();
   await expect(page.locator('#progress-description')).toHaveText('1 de 11 tareas completadas');
-  await expect(page.locator('#save-status')).toContainText('Guardado en este dispositivo');
+  await expect(page.locator('#save-status')).toContainText('Guardado en tu cuenta de Google');
   await page.getByRole('button', { name: 'Agregar tarea', exact: true }).click();
   await page.getByLabel('Nombre de la tarea').fill('Revisar las ventanas');
   await page.getByLabel('Se repite', { exact: true }).selectOption('hourly');

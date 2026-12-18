@@ -200,6 +200,15 @@ export function createStore({ storage, onChange, onStatus }) {
       state.problems[id] = record;
       queue(`problems/${id}`, record);
     },
+    saveSolution(id, solution, resolved, author) {
+      const problem = state.problems[id];
+      if (!problem || problem.deleted) throw new Error('This problem is no longer available.');
+      if (resolved && !solution.trim()) throw new Error('Add a solution before marking this problem resolved.');
+      const record = { ...problem, solution: solution.trim(), status: resolved ? 'resolved' : 'open', solutionBy: author.slice(0, 100), solutionAt: Date.now() };
+      if (!validateProblem(record)) throw new Error('Please check the solution details.');
+      state.problems[id] = record;
+      queue(`problems/${id}`, record);
+    },
     retry() { blocked = false; subscribe(); },
     destroy() { generation++; clearTimeout(syncTimeout); unsubscribers.forEach((unsubscribe) => unsubscribe()); },
   };

@@ -11,8 +11,9 @@ let selectedDate = localDate();
 let selectedPhase = 'all';
 let selectedStatus = 'all';
 let search = '';
-let user = null;
-let accountReady = false;
+let user = auth.currentUser;
+if (!user) throw new Error('Google sign-in required.');
+let accountReady = true;
 let authBusy = false;
 let data = { tasks: {}, problems: {}, completions: {} };
 let syncState = 'local';
@@ -25,6 +26,8 @@ let deletionError = '';
 let pendingDeletion = null;
 let taskError = '';
 let problemError = '';
+let solutionError = '';
+let solutionProblemId = null;
 let currentCategory = categoryFromHash(window.location.hash);
 
 document.querySelector('#app').innerHTML = pageTemplate(selectedDate);
@@ -44,6 +47,7 @@ function updateLanguage() {
   if (deletionError) document.querySelector('#delete-error').textContent = t(deletionError);
   if (taskError) document.querySelector('#form-error').textContent = t(taskError);
   if (problemError) document.querySelector('#problem-error').textContent = t(problemError);
+  if (solutionError) document.querySelector('#solution-error').textContent = t(solutionError);
   if (pendingDeletion) renderDeletion();
   updateStartsNote();
   renderCategory();
@@ -136,7 +140,8 @@ function renderProblems() {
     ? `<ul class="problem-list">${problems.map((problem) => {
       const name = problem.reportedBy === 'Device checklist' ? t(problem.reportedBy) : problem.reportedBy;
       const date = new Date(problem.reportedAt).toLocaleString(locale(), { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-      return `<li class="problem-row"><span class="problem-indicator">${icon('alert')}</span><div class="problem-copy"><h3>${escape(problem.title)}</h3>${problem.description ? `<p>${escape(problem.description)}</p>` : ''}<span class="problem-meta">${escape(t('Reported by {name} · {date}', { name, date }))}</span></div><button class="icon-button delete-task" data-delete-problem="${escape(problem.id)}" aria-label="${escape(t('Delete problem: {title}', { title: problem.title }))}">${icon('trash')}</button></li>`;
+      const resolved = problem.status === 'resolved';
+      return `<li class="problem-row ${resolved ? 'problem-resolved' : ''}"><span class="problem-indicator">${icon(resolved ? 'check' : 'alert')}</span><div class="problem-copy"><div class="problem-title-row"><h3>${escape(problem.title)}</h3><span class="problem-status ${resolved ? 'resolved' : ''}">${t(resolved ? 'Resolved' : 'Open')}</span></div>${problem.description ? `<p>${escape(problem.description)}</p>` : ''}<span class="problem-meta">${escape(t('Reported by {name} · {date}', { name, date }))}</span>${problem.solution ? `<div class="problem-solution"><strong>${t('Solution')}</strong><p>${escape(problem.solution)}</p><small>${escape(t('Solution updated by {name}', { name: problem.solutionBy || t('Google account') }))}</small></div>` : ''}<button class="button solution-button" data-solution="${escape(problem.id)}" aria-label="${escape(t(problem.solution ? 'Edit solution for {title}' : 'Add solution for {title}', { title: problem.title }))}">${icon('check')} ${t(problem.solution ? 'Edit solution' : 'Add solution')}</button></div><button class="icon-button delete-task" data-delete-problem="${escape(problem.id)}" aria-label="${escape(t('Delete problem: {title}', { title: problem.title }))}">${icon('trash')}</button></li>`;
     }).join('')}</ul>`
     : `<div class="empty-state problem-empty">${icon('alert')}<h3>${t('No known problems')}</h3><p>${t('Add a problem when something needs attention.')}</p></div>`;
 }
@@ -203,7 +208,7 @@ const store = createStore({
   onChange(state) { data = state; renderSchedule(); renderProblems(); },
   onStatus(state, message) { syncState = state; syncMessage = message; renderStatus(); },
 });
-store.setAccount(null, selectedDate);
+store.setAccount(user, selectedDate);
 renderAccount();
 
 watchAccount((account) => {
@@ -296,10 +301,42 @@ document.querySelector('#tasks').addEventListener('click', (event) => {
 });
 
 document.querySelector('#problems-list').addEventListener('click', (event) => {
+  const solutionButton = event.target.closest('[data-solution]');
+  if (solutionButton) { openSolution(solutionButton.dataset.solution); return; }
   const button = event.target.closest('[data-delete-problem]');
   if (!button) return;
   const problem = visibleProblems(data.problems).find((item) => item.id === button.dataset.deleteProblem);
   if (problem) openDeletion('problem', problem);
+});
+
+const solutionDialog = document.querySelector('#solution-dialog');
+const solutionForm = document.querySelector('#solution-form');
+function openSolution(id) {
+  const problem = data.problems[id];
+  if (!problem || problem.deleted) return;
+  solutionProblemId = id;
+  solutionError = '';
+  document.querySelector('#solution-error').hidden = true;
+  document.querySelector('#solution-target').textContent = problem.title;
+  solutionForm.elements.solution.value = problem.solution || '';
+  solutionForm.elements.resolved.checked = problem.status === 'resolved';
+  solutionDialog.showModal();
+  solutionForm.elements.solution.focus();
+}
+for (const id of ['close-solution', 'cancel-solution']) document.querySelector(`#${id}`).addEventListener('click', () => solutionDialog.close());
+solutionDialog.addEventListener('close', () => { solutionProblemId = null; solutionForm.reset(); });
+solutionForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!solutionProblemId) return;
+  try {
+    store.saveSolution(solutionProblemId, solutionForm.elements.solution.value, solutionForm.elements.resolved.checked, user.displayName || user.email || t('Google account'));
+    solutionDialog.close();
+    notify('Solution saved.');
+  } catch (error) {
+    solutionError = error.message;
+    document.querySelector('#solution-error').textContent = t(solutionError);
+    document.querySelector('#solution-error').hidden = false;
+  }
 });
 
 function openDeletion(kind, item) {

@@ -1,4 +1,47 @@
 const spanish = {
+  'Sign in': 'Iniciar sesión',
+  'Welcome to BK-W-APP': 'Bienvenido a BK-W-APP',
+  'One more step': 'Un paso más',
+  'Sign in with Google to enter the restaurant workspace.': 'Inicia sesión con Google para entrar al área del restaurante.',
+  'Enter the restaurant password to open your workspace.': 'Ingresa la contraseña del restaurante para abrir tu área de trabajo.',
+  'Google sign-in': 'Acceso con Google',
+  'Restaurant password': 'Contraseña del restaurante',
+  'Checking…': 'Verificando…',
+  'Enter app': 'Entrar a la app',
+  'Use a different Google account': 'Usar otra cuenta de Google',
+  'Incorrect password. Try again.': 'Contraseña incorrecta. Inténtalo de nuevo.',
+  'Google sign-in and the restaurant password are required to enter.': 'Para entrar se requiere iniciar sesión con Google y la contraseña del restaurante.',
+  'The workspace could not open. Please refresh and try again.': 'No se pudo abrir el área de trabajo. Actualiza la página e inténtalo de nuevo.',
+  'Sign-in is unavailable. Please check your connection and try again.': 'El inicio de sesión no está disponible. Revisa tu conexión e inténtalo de nuevo.',
+  'Illustrated restaurant favorites': 'Ilustraciones de los favoritos del restaurante',
+  'READY FOR A GREAT SERVICE': 'LISTOS PARA UN GRAN SERVICIO',
+  'Good food. A fresh space.': 'Buena comida. Un espacio limpio.',
+  'Keep the restaurant ready for every guest, one thoughtful detail at a time.': 'Mantén el restaurante listo para cada cliente, cuidando cada detalle.',
+  'Restaurant favorites': 'Favoritos del restaurante',
+  'Burgers': 'Hamburguesas',
+  'French fries': 'Papas fritas',
+  'Chicken nuggets': 'Nuggets de pollo',
+  'Chicken fries & nacho cheese': 'Tiras de pollo y queso nacho',
+  'French toast': 'Pan francés',
+  'Bacon, egg & cheese burritos': 'Burritos de tocino, huevo y queso',
+  'Bacon, egg & cheese biscuits': 'Biscuits de tocino, huevo y queso',
+  'Soft drinks': 'Refrescos',
+  'Add solution': 'Agregar solución',
+  'Edit solution': 'Editar solución',
+  'Add solution for {title}': 'Agregar solución para {title}',
+  'Edit solution for {title}': 'Editar solución para {title}',
+  'Solution': 'Solución',
+  'Open': 'Pendiente',
+  'Resolved': 'Resuelto',
+  'Solution for this problem': 'Solución para este problema',
+  'Close solution form': 'Cerrar formulario de solución',
+  'Describe the fix or next steps.': 'Describe la solución o los siguientes pasos.',
+  'Mark this problem as resolved': 'Marcar este problema como resuelto',
+  'Save solution': 'Guardar solución',
+  'Solution saved.': 'Solución guardada.',
+  'Solution updated by {name}': 'Solución actualizada por {name}',
+  'Add a solution before marking this problem resolved.': 'Agrega una solución antes de marcar este problema como resuelto.',
+  'Please check the solution details.': 'Revisa los datos de la solución.',
   'Restaurant categories': 'Categorías del restaurante',
   'Known problems': 'Problemas conocidos',
   'Current known problems': 'Problemas actuales conocidos',
@@ -211,7 +254,7 @@ export function bindTranslations(root) {
   }
   const attributes = [];
   root.querySelectorAll('*').forEach((element) => {
-    for (const name of ['aria-label', 'placeholder', 'title']) {
+    for (const name of ['aria-label', 'placeholder', 'title', 'alt']) {
       const original = element.getAttribute(name);
       if (spanish[original]) attributes.push([element, name, original]);
     }

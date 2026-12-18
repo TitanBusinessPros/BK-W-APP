@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures.js';
 
 async function addProblem(page, title, description = '') {
   await page.getByRole('tab', { name: 'Current known problems', exact: true }).click();
@@ -19,7 +19,7 @@ test('add problems with details, safely render input, and retain them across dat
   await expect(page.locator('#problems-list')).toContainText(description);
   await expect(page.locator('#problems-list img')).toHaveCount(0);
   await expect(page.locator('#problem-count')).toHaveText('1 current problem');
-  await expect(page.locator('#problem-save-status')).toContainText('Saved on this device');
+  await expect(page.locator('#problem-save-status')).toContainText('Saved to your Google account');
   await page.getByRole('tab', { name: 'Dining room', exact: true }).click();
   await page.getByLabel('Schedule date').fill('2026-12-17');
   await expect(page.locator('#progress-description')).toHaveText('0 of 11 tasks complete');
@@ -90,13 +90,14 @@ test('Spanish problems form, errors, list, and deletion popup fit on screen', as
 });
 
 test('existing cached tasks and completion history survive the problems upgrade', async ({ page }) => {
-  await page.addInitScript(() => {
-    const key = 'bk-w-app:cleaning:v1:device';
-    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({
-      tasks: {}, pending: {}, completions: { '2026-12-17': { 'tables-opening': { completed: true, completedAt: 1, completedBy: 'Device checklist' } } },
+  await page.goto('/');
+  await page.evaluate(() => {
+    const uid=sessionStorage.getItem('test-uid');
+    localStorage.setItem('bk-w-app:cleaning:v1:'+uid, JSON.stringify({
+      tasks: {}, pending: { 'days/2026-12-17/completions/tables-opening': {id:'legacy-pending',data:{completed:true,completedAt:1,completedBy:'Test Cleaner'}} }, completions: { '2026-12-17': { 'tables-opening': { completed: true, completedAt: 1, completedBy: 'Test Cleaner' } } },
     }));
   });
-  await page.goto('/');
+  await page.reload();
   await page.getByLabel('Schedule date').fill('2026-12-17');
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).toBeChecked();
   await addProblem(page, 'Loose entrance handle');

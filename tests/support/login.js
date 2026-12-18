@@ -1,0 +1,18 @@
+import { expect } from '@playwright/test';
+
+export async function openTestWorkspace(page, email) {
+  const uid = await page.evaluate(async (email) => {
+    const { signInTestUser } = await import('/tests/support/emulator-session.js');
+    return signInTestUser(email);
+  }, email);
+  const form = page.locator('#access-password-form');
+  await expect(async () => {
+    expect(await form.isVisible() || await page.locator('.category-tabs').isVisible()).toBe(true);
+  }).toPass();
+  if (await form.isVisible()) {
+    await page.getByLabel('Restaurant password', { exact: true }).fill('#Br549');
+    await page.getByRole('button', { name: 'Enter app', exact: true }).click();
+  }
+  await expect(page.locator('.category-tabs')).toBeVisible();
+  return uid;
+}

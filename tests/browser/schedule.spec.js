@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures.js';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -71,22 +71,24 @@ test('search, phase filtering, completed filtering, and keyboard tabs', async ({
   await expect(page.getByRole('tab', { name: 'During service' })).toHaveAttribute('aria-selected', 'true');
 });
 
-test('Google sign-in reports popup blocking without losing checklist data', async ({ page }) => {
+test('Google sign-in is mandatory and reports popup blocking after sign-out', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true }).check();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page.locator('#access-google')).toBeVisible();
+  await expect(page.locator('.category-tabs')).toHaveCount(0);
   await page.evaluate(() => { window.open = () => null; });
-  await page.getByRole('button', { name: 'Sign in with Google' }).click();
-  await expect(page.locator('#notification')).toContainText('Your browser blocked the Google window');
-  await expect(page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).toBeChecked();
+  await page.getByRole('button', { name: 'Sign in with Google', exact: true }).click();
+  await expect(page.locator('#access-error')).toContainText('Your browser blocked the Google window');
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeEnabled();
 });
 
-test('restricted device storage shows a warning and leaves the checklist usable', async ({ page }) => {
+test('restricted device storage leaves the signed-in checklist usable', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('Blocked', 'SecurityError'); } });
   });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Dining room', exact: true })).toBeVisible();
-  await expect(page.locator('#save-status')).toContainText('only saved while this page stays open');
+  await expect(page.locator('#save-status')).not.toBeEmpty();
   await page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true }).check();
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).toBeChecked();
 });

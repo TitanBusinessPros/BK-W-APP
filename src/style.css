@@ -364,3 +364,162 @@ html { scroll-behavior: smooth; scroll-padding-top: 20px; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; }
 }
+
+/* Readable type and touch targets across the workspace. */
+:root { font-size: 16px; }
+.muted { font-size: 16px; line-height: 1.7; }
+.eyebrow { font-size: 12px; line-height: 1.6; }
+h1 { font-size: 36px; line-height: 1.3; }
+.button { min-height: 46px; font-size: 16px; padding: 11px 17px; }
+.icon-button { min-width: 40px; min-height: 40px; }
+.nav-item { font-size: 15px; line-height: 1.5; }
+.workspace strong { font-size: 14px; }
+.workspace small { font-size: 12px; line-height: 1.5; }
+.nav-label { font-size: 12px; }
+.brand-app { font-size: 10px; }
+.breadcrumb { font-size: 14px; flex-wrap: wrap; }
+.topbar { height: auto; min-height: 88px; padding-block: 14px; flex-wrap: wrap; }
+.account-person { font-size: 16px; }
+.account-person small { font-size: 13px; }
+.language-toggle button { font-size: 15px; min-height: 38px; }
+.category-tab { font-size: 16px; line-height: 1.5; }
+.phase-tab { font-size: 15px; line-height: 1.5; }
+.phase-tab span { font-size: 12px; min-width: 23px; line-height: 23px; }
+.task-title { font-size: 18px; line-height: 1.5; }
+.task-copy p { font-size: 16px; line-height: 1.7; color: #65715d; }
+.task-duration, .completion-note, .scheduled-note, .hourly-note { font-size: 14px; line-height: 1.6; }
+.task-check, .task-check input, .task-check > span { width: 25px; height: 25px; }
+.task-row { padding-block: 23px; }
+.group-heading h3 { font-size: 17px; }
+.group-timing, .group-count { font-size: 14px; }
+.section-heading h2 { font-size: 25px; }
+.section-heading p, .date-picker input, .today-button { font-size: 15px; }
+.date-picker { min-height: 44px; }
+.date-controls .icon-button { min-height: 44px; }
+.status-filter { font-size: 15px; min-height: 38px; }
+.search input { font-size: 16px; min-height: 40px; }
+.search { max-width: 220px; }
+.progress-header { font-size: 14px; }
+.list-footer { font-size: 13px; line-height: 1.7; }
+.stat-label { font-size: 16px; }
+.stat strong { font-size: 34px; }
+.stat small { font-size: 13px; line-height: 1.5; }
+.problem-copy h3 { font-size: 19px; }
+.problem-copy p { font-size: 16px; line-height: 1.8; }
+.problem-meta { font-size: 13px; }
+.problems-summary { font-size: 16px; }
+.problem-title-row { display: flex; align-items: flex-start; gap: 12px; justify-content: space-between; flex-wrap: wrap; }
+.problem-status { color: #96702e; background: #faf0d9; border-radius: 20px; padding: 4px 10px; font-size: 13px; line-height: 1.5; }
+.problem-status.resolved { color: #3d6c43; background: #eaf3e7; }
+.problem-solution { margin-top: 16px; padding: 16px; border: 1px solid #dce7d5; background: #f5f8ef; border-radius: 10px; }
+.problem-solution > strong { font-size: 16px; }
+.problem-solution small { font-size: 13px; line-height: 1.6; color: #6c7b60; }
+.solution-button { margin-top: 14px; font-size: 15px; }
+.empty-state h3, .problem-empty h3 { font-size: 20px; }
+.empty-state p { font-size: 16px; }
+.bottom-note, .page-footer { font-size: 13px; line-height: 1.6; }
+.text-button { font-size: 15px; }
+form label { font-size: 16px; line-height: 1.6; }
+form input, form select, form textarea { font-size: 18px; line-height: 1.6; padding: 12px; }
+form > .muted { font-size: 16px; }
+form label.checkbox-label { flex-direction: row; align-items: center; gap: 12px; }
+.checkbox-label input { width: 22px; height: 22px; flex-shrink: 0; }
+.form-note { font-size: 14px; }
+#solution-error, #problem-error, #delete-error, #form-error { font-size: 16px; line-height: 1.6; color: #a4432c; }
+#solution-target { font-size: 18px; line-height: 1.6; font-weight: 600; overflow-wrap: anywhere; }
+.notification { font-size: 16px; }
+dialog { width: min(560px, calc(100vw - 28px)); }
+.welcome-card { display: grid; grid-template-columns: 1fr 1.05fr; gap: 20px; }
+.welcome-copy { max-width: none; }
+.welcome-card h2 { font-size: 34px; }
+.welcome-card p { font-size: 16px; max-width: none; }
+.welcome-card .pill { font-size: 12px; }
+.text-link { font-size: 16px; }
+.food-hero-art { display: block; width: 100%; height: auto; border-radius: 14px; }
+.food-art-strip { display: flex; gap: 12px; overflow-x: auto; padding: 18px 0 6px; scrollbar-width: thin; }
+.food-art-strip figure { margin: 0; flex: 0 0 160px; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.food-art-strip img { display: block; width: 100%; height: 108px; object-fit: cover; }
+.food-art-strip figcaption { font-size: 14px; line-height: 1.5; padding: 10px; color: #586f45; }
+.access-layout { min-height: 100svh; max-width: 1500px; padding: 40px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1.1fr; gap: 32px; align-items: stretch; }
+.access-card { background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 30px; display: flex; flex-direction: column; justify-content: center; }
+.access-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; }
+.access-copy { padding: 55px 15px 25px; }
+.access-copy h1 { font-size: 40px; letter-spacing: -1.2px; }
+.access-description { font-size: 18px; line-height: 1.8; color: #69765e; }
+.access-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 25px 0; }
+.access-steps span { padding: 12px 10px; background: #f4f6ef; border-radius: 9px; font-size: 14px; line-height: 1.5; color: #889278; }
+.access-steps .current, .access-steps .complete { background: #eaf0df; color: #3e5d45; font-weight: 600; }
+.access-google, .access-submit { width: 100%; min-height: 54px; font-size: 18px; }
+.access-google .icon { width: 23px; height: 23px; }
+.access-person { display: flex; align-items: center; gap: 10px; padding: 15px 0; margin-bottom: 12px; color: #617d4c; font-size: 17px; overflow-wrap: anywhere; }
+.access-switch { margin-top: 20px; font-size: 16px; line-height: 1.6; }
+#access-error { color: #a4432c; font-size: 16px; line-height: 1.7; margin-top: 20px; }
+.access-note { font-size: 14px; line-height: 1.7; color: #89957b; padding: 0 15px; }
+.access-art { background: #eeeeda; border: 1px solid #e5e6d5; border-radius: 24px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+.access-art img { width: 100%; height: auto; display: block; }
+.access-art > div { padding: 30px 45px 45px; }
+.access-art h2 { font-size: 36px; line-height: 1.4; letter-spacing: -1px; }
+.access-art p:not(.eyebrow) { font-size: 18px; line-height: 1.8; color: #66745a; }
+@media (max-width: 1000px) {
+  .access-layout { grid-template-columns: 1fr; max-width: 740px; padding: 25px; }
+  .access-copy { padding-top: 35px; }
+  .access-art img { max-height: 350px; object-fit: cover; }
+  .welcome-card { grid-template-columns: 1fr; }
+  .welcome-card h2 { font-size: 30px; }
+  .food-hero-art { max-height: 300px; object-fit: cover; }
+  .stat { padding: 15px 12px; }
+  .stat small { display: block; margin: 7px 0 0; }
+}
+@media (max-width: 600px) {
+  .access-layout { padding: 16px; gap: 18px; }
+  .access-card { padding: 22px 18px; border-radius: 17px; }
+  .access-header { gap: 16px; }
+  .access-header .brand { font-size: 24px; padding: 0; }
+  .access-copy { padding: 30px 0 18px; }
+  .access-copy h1 { font-size: 31px; }
+  .access-description { font-size: 17px; }
+  .access-note { padding: 0; }
+  .access-art > div { padding: 25px; }
+  .access-art h2 { font-size: 28px; }
+  .category-tab { flex: 1; min-width: 0; white-space: normal; font-size: 16px; text-align: left; padding-inline: 9px; }
+  .main-shell main { padding-inline: 16px; }
+  .page-intro { align-items: flex-start; }
+  .page-intro h1, .problems-section .page-intro h1 { font-size: 28px; }
+  .page-intro .muted, .problems-section .page-intro .muted { font-size: 15px; }
+  .page-intro .button, .problems-section .button { font-size: 15px; white-space: normal; padding: 10px; }
+  .stats { gap: 8px; }
+  .stat-label { font-size: 14px; line-height: 1.5; }
+  .stat strong { font-size: 30px; }
+  .stat small { font-size: 12px; white-space: normal; }
+  .section-heading p { font-size: 14px; }
+  .date-controls { flex-wrap: wrap; }
+  .date-picker input { font-size: 16px; }
+  .list-toolbar { flex-wrap: wrap; }
+  .status-filters { width: 100%; }
+  .status-filter { flex: 1; }
+  .search { max-width: none; width: 100%; }
+  .group-heading { flex-wrap: wrap; }
+  .group-timing { font-size: 13px; }
+  .group-count { font-size: 13px; }
+  .task-title { font-size: 18px; }
+  .task-copy p { font-size: 16px; }
+  .task-duration { font-size: 13px; }
+  .task-row .task-copy { padding-bottom: 25px; }
+  .problem-copy h3 { font-size: 18px; }
+  .problem-copy p { font-size: 16px; }
+  .problem-meta { font-size: 13px; }
+  .problem-title-row { gap: 8px; }
+  .list-footer { font-size: 13px; }
+  .bottom-note { font-size: 13px; }
+  .page-footer { margin-inline: 16px; font-size: 12px; }
+  .dialog-actions .button { font-size: 15px; }
+  .form-row { grid-template-columns: 1fr; gap: 0; }
+}
+/* Keep supporting labels readable as well as the main task text. */
+.account-person strong { font-size: 16px; max-width: 200px; }
+.sidebar-footer { font-size: 12px; }
+.sidebar-note p { font-size: 18px; }
+.sidebar-note > span { font-size: 14px; }
+.problem-meta, .problem-solution small, .task-duration, .stat-label, .stat small, .progress-header, .list-footer, .page-footer, .bottom-note { color: #627254; }
+.access-note { color: #647058; font-size: 15px; }
+.access-steps span { color: #66735c; }

@@ -2,7 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function owns(uid) {
-      return request.auth != null && request.auth.uid == uid;
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'google.com';
     }
 
     match /users/{uid}/cleaningTasks/{taskId} {
@@ -43,7 +44,7 @@ service cloud.firestore {
     }
 
     function isProblem(problemId) {
-      return request.resource.data.keys().hasOnly(['id', 'title', 'description', 'reportedAt', 'reportedBy'])
+      return request.resource.data.keys().hasOnly(['id', 'title', 'description', 'reportedAt', 'reportedBy', 'solution', 'solutionBy', 'solutionAt', 'status'])
         && request.resource.data.id == problemId
         && request.resource.data.id is string
         && request.resource.data.id.matches('[a-zA-Z0-9_-]{1,100}')
@@ -52,7 +53,12 @@ service cloud.firestore {
         && request.resource.data.description is string
         && request.resource.data.description.size() <= 300
         && request.resource.data.reportedAt is int && request.resource.data.reportedAt >= 0
-        && request.resource.data.reportedBy is string && request.resource.data.reportedBy.size() <= 100;
+        && request.resource.data.reportedBy is string && request.resource.data.reportedBy.size() <= 100
+        && request.resource.data.get('solution', '') is string && request.resource.data.get('solution', '').size() <= 1000
+        && request.resource.data.get('solutionBy', '') is string && request.resource.data.get('solutionBy', '').size() <= 100
+        && request.resource.data.get('solutionAt', 0) is int && request.resource.data.get('solutionAt', 0) >= 0
+        && request.resource.data.get('status', 'open') in ['open', 'resolved']
+        && (request.resource.data.get('status', 'open') != 'resolved' || request.resource.data.get('solution', '').size() > 0);
     }
 
     match /users/{uid}/days/{day}/completions/{taskId} {

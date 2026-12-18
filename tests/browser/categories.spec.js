@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures.js';
 
 test('each category shows only its own content and switching keeps schedule state', async ({ page }) => {
   await page.goto('/');
