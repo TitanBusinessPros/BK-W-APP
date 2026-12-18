@@ -2,6 +2,7 @@ import { auth, watchAccount, signInWithGoogle, logOut, authErrorMessage } from '
 import { PHASES, WEEKDAYS, localDate, parseDate, moveDate, isDue, progress, completionId, visibleTasks } from './schedule.js';
 import { t, getLanguage, setLanguage, locale, bindTranslations } from './i18n.js';
 import { createStore } from './store.js';
+import { visibleProblems } from './problems.js';
 import { icon, googleIcon, escape, pageTemplate } from './view.js';
 import './style.css';
 
@@ -12,7 +13,7 @@ let search = '';
 let user = null;
 let accountReady = false;
 let authBusy = false;
-let data = { tasks: {}, completions: {} };
+let data = { tasks: {}, problems: {}, completions: {} };
 let syncState = 'local';
 let syncMessage = 'Saved on this device';
 let lastDay = localDate();
@@ -22,6 +23,7 @@ let notificationMessage = '';
 let deletionError = '';
 let pendingDeletion = null;
 let taskError = '';
+let problemError = '';
 
 document.querySelector('#app').innerHTML = pageTemplate(selectedDate);
 const translateTemplate = bindTranslations(document.querySelector('#app'));
@@ -34,11 +36,13 @@ function updateLanguage() {
   document.querySelectorAll('[data-language]').forEach((button) => button.setAttribute('aria-pressed', button.dataset.language === getLanguage()));
   renderAccount();
   renderSchedule();
+  renderProblems();
   renderStatus();
   if (notificationMessage) document.querySelector('#notification > span').textContent = t(notificationMessage);
   if (deletionError) document.querySelector('#delete-error').textContent = t(deletionError);
   if (taskError) document.querySelector('#form-error').textContent = t(taskError);
-  if (pendingDeletion) document.querySelector('#delete-task-name').textContent = taskTitle(pendingDeletion);
+  if (problemError) document.querySelector('#problem-error').textContent = t(problemError);
+  if (pendingDeletion) renderDeletion();
   updateStartsNote();
 }
 
@@ -64,12 +68,36 @@ function renderAccount() {
 }
 
 function renderStatus() {
-  document.querySelector('#save-status').innerHTML = `<span class="connection-dot ${syncState === 'synced' ? 'connected' : ''}"></span><span>${escape(t(syncMessage))}</span>`;
+  for (const selector of ['#save-status', '#problem-save-status']) {
+    document.querySelector(selector).innerHTML = `<span class="connection-dot ${syncState === 'synced' ? 'connected' : ''}"></span><span>${escape(t(syncMessage))}</span>`;
+  }
   document.querySelector('#sync-retry').hidden = !user || syncState === 'synced' || syncState === 'syncing';
 }
 
 function allTasks() {
   return visibleTasks(data.tasks);
+}
+
+function renderProblems() {
+  const problems = visibleProblems(data.problems);
+  document.querySelector('#problem-count').textContent = t(problems.length === 1 ? '1 current problem' : '{count} current problems', { count: problems.length });
+  document.querySelector('#problems-list').innerHTML = problems.length
+    ? `<ul class="problem-list">${problems.map((problem) => {
+      const name = problem.reportedBy === 'Device checklist' ? t(problem.reportedBy) : problem.reportedBy;
+      const date = new Date(problem.reportedAt).toLocaleString(locale(), { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      return `<li class="problem-row"><span class="problem-indicator">${icon('alert')}</span><div class="problem-copy"><h3>${escape(problem.title)}</h3>${problem.description ? `<p>${escape(problem.description)}</p>` : ''}<span class="problem-meta">${escape(t('Reported by {name} · {date}', { name, date }))}</span></div><button class="icon-button delete-task" data-delete-problem="${escape(problem.id)}" aria-label="${escape(t('Delete problem: {title}', { title: problem.title }))}">${icon('trash')}</button></li>`;
+    }).join('')}</ul>`
+    : `<div class="empty-state problem-empty">${icon('alert')}<h3>${t('No known problems')}</h3><p>${t('Add a problem when something needs attention.')}</p></div>`;
+}
+
+function renderDeletion() {
+  const isProblem = pendingDeletion.kind === 'problem';
+  document.querySelector('#delete-dialog-title').textContent = t(isProblem ? 'Delete problem?' : 'Delete task?');
+  document.querySelector('#delete-task-name').textContent = isProblem ? pendingDeletion.item.title : taskTitle(pendingDeletion.item);
+  document.querySelector('#delete-description').textContent = t(isProblem
+    ? 'Enter the security code to remove this problem from the list. The code is required every time.'
+    : 'Enter the security code to remove this task from the schedule. The code is required every time.');
+  document.querySelector('#confirm-delete').innerHTML = `${icon('trash')} ${t(isProblem ? 'Delete problem' : 'Delete task')}`;
 }
 
 function renderSchedule() {
@@ -121,7 +149,7 @@ function renderSchedule() {
 }
 
 const store = createStore({
-  onChange(state) { data = state; renderSchedule(); },
+  onChange(state) { data = state; renderSchedule(); renderProblems(); },
   onStatus(state, message) { syncState = state; syncMessage = message; renderStatus(); },
 });
 store.setAccount(null, selectedDate);
@@ -129,7 +157,10 @@ renderAccount();
 
 watchAccount((account) => {
   const changed = user?.uid !== account?.uid;
-  if (changed) document.querySelector('#delete-dialog').close();
+  if (changed) {
+    document.querySelector('#delete-dialog').close();
+    document.querySelector('#problem-dialog').close();
+  }
   user = account;
   accountReady = true;
   if (changed) store.setAccount(user, selectedDate);
@@ -212,15 +243,26 @@ document.querySelector('#tasks').addEventListener('click', (event) => {
   if (!button) return;
   const task = allTasks().find((item) => item.id === button.dataset.delete);
   if (!task) return;
-  pendingDeletion = task;
+  openDeletion('task', task);
+});
+
+document.querySelector('#problems-list').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-delete-problem]');
+  if (!button) return;
+  const problem = visibleProblems(data.problems).find((item) => item.id === button.dataset.deleteProblem);
+  if (problem) openDeletion('problem', problem);
+});
+
+function openDeletion(kind, item) {
+  pendingDeletion = { kind, item };
   document.querySelector('#delete-form').reset();
   document.querySelector('#delete-code').removeAttribute('aria-invalid');
   deletionError = '';
   document.querySelector('#delete-error').hidden = true;
-  document.querySelector('#delete-task-name').textContent = taskTitle(task);
+  renderDeletion();
   document.querySelector('#delete-dialog').showModal();
   document.querySelector('#delete-code').focus();
-});
+}
 
 const deleteDialog = document.querySelector('#delete-dialog');
 const deleteForm = document.querySelector('#delete-form');
@@ -231,10 +273,12 @@ deleteForm.addEventListener('submit', async (event) => {
   if (!pendingDeletion || document.querySelector('#confirm-delete').disabled) return;
   document.querySelector('#confirm-delete').disabled = true;
   try {
-    await store.removeTask(pendingDeletion.id, deleteForm.elements.code.value);
+    const { kind, item } = pendingDeletion;
+    if (kind === 'problem') await store.removeProblem(item.id, deleteForm.elements.code.value);
+    else await store.removeTask(item.id, deleteForm.elements.code.value);
     deleteDialog.close();
-    document.querySelector('#add-task').focus();
-    notify('Task removed from your schedule.');
+    document.querySelector(kind === 'problem' ? '#add-problem' : '#add-task').focus({ preventScroll: true });
+    notify(kind === 'problem' ? 'Problem removed from the list.' : 'Task removed from your schedule.');
   } catch (error) {
     deletionError = error.message;
     document.querySelector('#delete-error').textContent = t(deletionError);
@@ -243,6 +287,34 @@ deleteForm.addEventListener('submit', async (event) => {
     deleteForm.elements.code.setAttribute('aria-invalid', 'true');
     deleteForm.elements.code.focus();
   } finally { document.querySelector('#confirm-delete').disabled = false; }
+});
+
+const problemDialog = document.querySelector('#problem-dialog');
+const problemForm = document.querySelector('#problem-form');
+document.querySelector('#add-problem').addEventListener('click', () => {
+  problemForm.reset();
+  problemError = '';
+  document.querySelector('#problem-error').hidden = true;
+  problemDialog.showModal();
+  problemForm.elements.title.focus();
+});
+for (const id of ['close-problem', 'cancel-problem']) document.querySelector(`#${id}`).addEventListener('click', () => problemDialog.close());
+problemForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const fields = new FormData(problemForm);
+  const problem = {
+    id: crypto.randomUUID(), title: fields.get('title').trim(), description: fields.get('description').trim(),
+    reportedAt: Date.now(), reportedBy: (user?.displayName || user?.email || 'Device checklist').slice(0, 100),
+  };
+  try {
+    store.addProblem(problem);
+    problemDialog.close();
+    notify('Problem added to the list.');
+  } catch (error) {
+    problemError = error.message;
+    document.querySelector('#problem-error').textContent = t(problemError);
+    document.querySelector('#problem-error').hidden = false;
+  }
 });
 
 const dialog = document.querySelector('#task-dialog');

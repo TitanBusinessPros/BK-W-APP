@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STARTER_TASKS, isDue, moveDate, localDate, parseDate, progress, validateTask, completionId, visibleTasks } from '../src/schedule.js';
 import { verifyDeletionCode } from '../src/deletion.js';
+import { validateProblem, visibleProblems } from '../src/problems.js';
 
 test('daily tasks repeat, while weekly tasks only count on their scheduled weekday', () => {
   assert.equal(STARTER_TASKS.filter((task) => isDue(task, '2026-12-21')).length, 14);
@@ -58,4 +59,18 @@ test('deletion code is exact and case-sensitive; an empty or incorrect code fail
   for (const value of ['', 'wrong', '#br549', ' #Br549', '#Br549 ', undefined]) {
     assert.equal(await verifyDeletionCode(value), false);
   }
+});
+
+test('problem validation bounds input and requires a meaningful title and report metadata', () => {
+  const problem = { id: 'entrance-handle', title: 'Loose door handle', description: '', reportedAt: 123, reportedBy: 'Alex' };
+  assert.equal(validateProblem(problem), true);
+  for (const invalid of [{ id: '../other' }, { title: '   ' }, { title: 'x'.repeat(101) }, { description: 'x'.repeat(301) }, { reportedAt: -1 }, { reportedAt: 1.5 }, { reportedBy: 'x'.repeat(101) }]) {
+    assert.equal(validateProblem({ ...problem, ...invalid }), false);
+  }
+});
+
+test('the current problems list excludes deleted or invalid records and shows newest reports first', () => {
+  const old = { id: 'old', title: 'Loose door handle', description: '', reportedAt: 123, reportedBy: 'Alex' };
+  const recent = { ...old, id: 'recent', title: 'Broken chair', reportedAt: 456 };
+  assert.deepEqual(visibleProblems({ old, recent, gone: { id: 'gone', deleted: true }, bad: { title: '' } }).map((problem) => problem.id), ['recent', 'old']);
 });

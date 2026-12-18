@@ -36,6 +36,25 @@ service cloud.firestore {
         && request.resource.data.custom == true;
     }
 
+    match /users/{uid}/problems/{problemId} {
+      allow read: if owns(uid);
+      allow create, update: if owns(uid)
+        && (isDeletion(problemId) || isProblem(problemId));
+    }
+
+    function isProblem(problemId) {
+      return request.resource.data.keys().hasOnly(['id', 'title', 'description', 'reportedAt', 'reportedBy'])
+        && request.resource.data.id == problemId
+        && request.resource.data.id is string
+        && request.resource.data.id.matches('[a-zA-Z0-9_-]{1,100}')
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 300
+        && request.resource.data.reportedAt is int && request.resource.data.reportedAt >= 0
+        && request.resource.data.reportedBy is string && request.resource.data.reportedBy.size() <= 100;
+    }
+
     match /users/{uid}/days/{day}/completions/{taskId} {
       allow read: if owns(uid);
       allow create, update: if owns(uid)

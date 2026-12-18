@@ -2,10 +2,12 @@ import { getFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, se
 import { app, useEmulators } from './firebase.js';
 import { validateTask, visibleTasks } from './schedule.js';
 import { verifyDeletionCode } from './deletion.js';
+import { validateProblem, visibleProblems } from './problems.js';
 
 const db = getFirestore(app);
 if (useEmulators) connectFirestoreEmulator(db, '127.0.0.1', 8080);
-const fresh = () => ({ tasks: {}, completions: {}, pending: {} });
+const fresh = () => ({ tasks: {}, problems: {}, completions: {}, pending: {} });
+const SYNC_COLLECTIONS = 3;
 
 // Each Google account has an isolated cache. The device checklist stays separate.
 export function createStore({ storage, onChange, onStatus }) {
@@ -62,7 +64,7 @@ export function createStore({ storage, onChange, onStatus }) {
     const ownGeneration = generation;
     const selectedDate = date;
     syncTimeout = setTimeout(() => {
-      if (subscription === ownSubscription && (loaded.size < 2 || Object.keys(state.pending).length)) {
+      if (subscription === ownSubscription && (loaded.size < SYNC_COLLECTIONS || Object.keys(state.pending).length)) {
         onStatus('local', localAvailable
           ? 'Saved on this device. Waiting for account sync; check your connection or Firebase setup.'
           : 'Account sync is unavailable. Keep this page open to retain your changes.');
@@ -70,6 +72,7 @@ export function createStore({ storage, onChange, onStatus }) {
     }, 8000);
     const paths = [
       { name: 'tasks', path: `users/${uid}/cleaningTasks`, apply: (items) => { state.tasks = items; } },
+      { name: 'problems', path: `users/${uid}/problems`, apply: (items) => { state.problems = items; } },
       { name: `days/${selectedDate}/completions`, path: `users/${uid}/days/${selectedDate}/completions`, apply: (items) => { state.completions[selectedDate] = items; } },
     ];
     for (const { name, path, apply } of paths) {
@@ -89,7 +92,7 @@ export function createStore({ storage, onChange, onStatus }) {
         loaded.add(name);
         persist();
         emit();
-        if (!Object.keys(state.pending).length && loaded.size === 2) onStatus('synced', 'Saved to your Google account');
+        if (!Object.keys(state.pending).length && loaded.size === SYNC_COLLECTIONS) onStatus('synced', 'Saved to your Google account');
       }, () => {
         if (generation === ownGeneration && subscription === ownSubscription) syncError();
       }));
@@ -117,7 +120,7 @@ export function createStore({ storage, onChange, onStatus }) {
         if (state.pending[path]?.id === mutation.id) delete state.pending[path];
         persist();
       }
-      if (generation === ownGeneration && !Object.keys(state.pending).length && loaded.size === 2) {
+      if (generation === ownGeneration && !Object.keys(state.pending).length && loaded.size === SYNC_COLLECTIONS) {
         onStatus('synced', 'Saved to your Google account');
       }
     } catch {
@@ -155,6 +158,8 @@ export function createStore({ storage, onChange, onStatus }) {
           && typeof cached.completions === 'object' && cached.completions !== null
           && typeof cached.pending === 'object' && cached.pending !== null ? cached : fresh();
       } catch { state = fresh(); }
+      // Existing checklists from earlier versions have no problems collection yet.
+      if (!state.problems || typeof state.problems !== 'object' || Array.isArray(state.problems)) state.problems = {};
       persist();
       emit();
       subscribe();
@@ -180,6 +185,20 @@ export function createStore({ storage, onChange, onStatus }) {
       const record = { id, deleted: true };
       state.tasks[id] = record;
       queue(`tasks/${id}`, record);
+    },
+    addProblem(problem) {
+      if (!validateProblem(problem)) throw new Error('Please check the problem details.');
+      state.problems[problem.id] = problem;
+      queue(`problems/${problem.id}`, problem);
+    },
+    async removeProblem(id, code) {
+      const ownGeneration = generation;
+      if (!await verifyDeletionCode(code)) throw new Error('Incorrect security code. Try again.');
+      if (generation !== ownGeneration) throw new Error('Deletion cancelled because the account changed.');
+      if (!visibleProblems(state.problems).some((problem) => problem.id === id)) throw new Error('This problem is no longer available.');
+      const record = { id, deleted: true };
+      state.problems[id] = record;
+      queue(`problems/${id}`, record);
     },
     retry() { blocked = false; subscribe(); },
     destroy() { generation++; clearTimeout(syncTimeout); unsubscribers.forEach((unsubscribe) => unsubscribe()); },
