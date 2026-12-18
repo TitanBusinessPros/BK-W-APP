@@ -16,7 +16,7 @@ export const logOut = () => signOut(auth);
 export function authErrorMessage(error) {
   const messages = {
     'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site and try again.',
-    'auth/popup-closed-by-user': 'Sign-in was cancelled. Your device checklist is still available.',
+    'auth/popup-closed-by-user': 'Sign-in was cancelled. Sign in with Google to continue.',
     'auth/cancelled-popup-request': 'Another sign-in window is already open. Finish signing in there.',
     'auth/unauthorized-domain': 'This site needs to be added to the authorized domains in Firebase Authentication before Google sign-in can work.',
     'auth/operation-not-allowed': 'Google sign-in needs to be enabled in Firebase Authentication for BK-W-APP.',

@@ -91,6 +91,10 @@ watchAccount((user) => {
   if (account && hasPermit(account)) void enterApp();
   else if (!mounted) renderGate();
 }, () => {
+  clearPermit();
+  if (mounted) { root.hidden = true; window.location.reload(); return; }
+  account = null;
+  busy = false;
   ready = true;
   message = 'Sign-in is unavailable. Please check your connection and try again.';
   renderGate();

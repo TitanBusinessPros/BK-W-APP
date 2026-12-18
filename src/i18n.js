@@ -1,4 +1,6 @@
 const spanish = {
+  'Sign-in was cancelled. Sign in with Google to continue.': 'Se canceló el inicio de sesión. Inicia sesión con Google para continuar.',
+  'Account access is unavailable. Please sign in with Google again.': 'El acceso a la cuenta no está disponible. Vuelve a iniciar sesión con Google.',
   'Sign in': 'Iniciar sesión',
   'Welcome to BK-W-APP': 'Bienvenido a BK-W-APP',
   'One more step': 'Un paso más',

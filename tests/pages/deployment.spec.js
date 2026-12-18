@@ -24,3 +24,14 @@ test('the live entry page supports Spanish, readable text, and sign-in error rec
  await expect(page.locator('#access-error')).toContainText('Tu navegador bloqueó la ventana de Google');
  await expect(page.locator('.category-tabs')).toHaveCount(0);
 });
+
+test('cancelling Google sign-in keeps the workspace locked',async({page})=>{
+ await page.goto('./');
+ const popupPromise=page.waitForEvent('popup');
+ await page.getByRole('button',{name:'Sign in with Google',exact:true}).click();
+ const popup=await popupPromise;
+ await popup.close();
+ await expect(page.locator('#access-error')).toContainText('Sign-in was cancelled. Sign in with Google to continue.');
+ await expect(page.locator('.category-tabs')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Sign in with Google',exact:true})).toBeEnabled();
+});

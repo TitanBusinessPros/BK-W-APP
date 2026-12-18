@@ -224,7 +224,7 @@ watchAccount((account) => {
 }, () => {
   accountReady = true;
   renderAccount();
-  notify('Account access is unavailable. You can still use the device checklist.');
+  notify('Account access is unavailable. Please sign in with Google again.');
 });
 
 document.querySelector('#account').addEventListener('click', async (event) => {
