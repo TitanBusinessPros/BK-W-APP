@@ -1,6 +1,7 @@
 import { getFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, setDoc, deleteDoc } from 'firebase/firestore';
 import { app, useEmulators } from './firebase.js';
-import { validateTask } from './schedule.js';
+import { validateTask, visibleTasks } from './schedule.js';
+import { verifyDeletionCode } from './deletion.js';
 
 const db = getFirestore(app);
 if (useEmulators) connectFirestoreEmulator(db, '127.0.0.1', 8080);
@@ -170,7 +171,16 @@ export function createStore({ storage, onChange, onStatus }) {
       state.tasks[task.id] = task;
       queue(`tasks/${task.id}`, task);
     },
-    removeTask(id) { delete state.tasks[id]; queue(`tasks/${id}`, null); },
+    async removeTask(id, code) {
+      const ownGeneration = generation;
+      if (!await verifyDeletionCode(code)) throw new Error('Incorrect security code. Try again.');
+      if (generation !== ownGeneration) throw new Error('Deletion cancelled because the account changed.');
+      if (!visibleTasks(state.tasks).some((task) => task.id === id)) throw new Error('This task is no longer available.');
+      // Keep a tombstone so starter tasks stay deleted across reloads and devices.
+      const record = { id, deleted: true };
+      state.tasks[id] = record;
+      queue(`tasks/${id}`, record);
+    },
     retry() { blocked = false; subscribe(); },
     destroy() { generation++; clearTimeout(syncTimeout); unsubscribers.forEach((unsubscribe) => unsubscribe()); },
   };

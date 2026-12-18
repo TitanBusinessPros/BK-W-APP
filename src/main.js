@@ -1,5 +1,6 @@
-import { watchAccount, signInWithGoogle, logOut, authErrorMessage } from './auth.js';
-import { PHASES, WEEKDAYS, STARTER_TASKS, localDate, parseDate, moveDate, isDue, progress } from './schedule.js';
+import { auth, watchAccount, signInWithGoogle, logOut, authErrorMessage } from './auth.js';
+import { PHASES, WEEKDAYS, localDate, parseDate, moveDate, isDue, progress, completionId, visibleTasks } from './schedule.js';
+import { t, getLanguage, setLanguage, locale, bindTranslations } from './i18n.js';
 import { createStore } from './store.js';
 import { icon, googleIcon, escape, pageTemplate } from './view.js';
 import './style.css';
@@ -15,42 +16,76 @@ let data = { tasks: {}, completions: {} };
 let syncState = 'local';
 let syncMessage = 'Saved on this device';
 let lastDay = localDate();
+let selectedHour = new Date().getHours();
+let lastHour = selectedHour;
+let notificationMessage = '';
+let deletionError = '';
+let pendingDeletion = null;
+let taskError = '';
 
 document.querySelector('#app').innerHTML = pageTemplate(selectedDate);
+const translateTemplate = bindTranslations(document.querySelector('#app'));
+
+function updateLanguage() {
+  document.documentElement.lang = getLanguage();
+  document.title = `${t('Dining room')} · BK-W-APP`;
+  auth.languageCode = getLanguage();
+  translateTemplate();
+  document.querySelectorAll('[data-language]').forEach((button) => button.setAttribute('aria-pressed', button.dataset.language === getLanguage()));
+  renderAccount();
+  renderSchedule();
+  renderStatus();
+  if (notificationMessage) document.querySelector('#notification > span').textContent = t(notificationMessage);
+  if (deletionError) document.querySelector('#delete-error').textContent = t(deletionError);
+  if (taskError) document.querySelector('#form-error').textContent = t(taskError);
+  if (pendingDeletion) document.querySelector('#delete-task-name').textContent = taskTitle(pendingDeletion);
+  updateStartsNote();
+}
+
+function taskTitle(task) { return task.custom ? task.title : t(task.title); }
+function taskDescription(task) { return task.custom ? task.description : t(task.description); }
+function hourLabel(hour) {
+  const date = parseDate(selectedDate);
+  date.setHours(hour, 0, 0, 0);
+  return date.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
+}
 
 function notify(message) {
+  notificationMessage = message;
   const notification = document.querySelector('#notification');
-  notification.querySelector('span').textContent = message;
+  notification.querySelector('span').textContent = t(message);
   notification.hidden = false;
 }
 
 function renderAccount() {
   document.querySelector('#account').innerHTML = user
-    ? `<div class="account-person"><span class="avatar">${escape((user.displayName || user.email || 'G').slice(0, 1).toUpperCase())}</span><span><strong>${escape(user.displayName || 'Google account')}</strong><small>Personal checklist</small></span></div><button class="icon-button" id="sign-out" aria-label="Sign out" ${authBusy ? 'disabled' : ''}>${icon('logout')}</button>`
-    : `<span class="device-label"><span class="connection-dot"></span> Device checklist</span><button class="button google-button" id="sign-in" ${!accountReady || authBusy ? 'disabled' : ''}>${googleIcon} ${authBusy || !accountReady ? 'Connecting…' : 'Sign in with Google'}</button>`;
+    ? `<div class="account-person"><span class="avatar">${escape((user.displayName || user.email || 'G').slice(0, 1).toUpperCase())}</span><span><strong>${escape(user.displayName || t('Google account'))}</strong><small>${t('Personal checklist')}</small></span></div><button class="icon-button" id="sign-out" aria-label="${t('Sign out')}" ${authBusy ? 'disabled' : ''}>${icon('logout')}</button>`
+    : `<span class="device-label"><span class="connection-dot"></span> ${t('Device checklist')}</span><button class="button google-button" id="sign-in" ${!accountReady || authBusy ? 'disabled' : ''}>${googleIcon} ${t(authBusy || !accountReady ? 'Connecting…' : 'Sign in with Google')}</button>`;
 }
 
 function renderStatus() {
-  document.querySelector('#save-status').innerHTML = `<span class="connection-dot ${syncState === 'synced' ? 'connected' : ''}"></span><span>${escape(syncMessage)}</span>`;
+  document.querySelector('#save-status').innerHTML = `<span class="connection-dot ${syncState === 'synced' ? 'connected' : ''}"></span><span>${escape(t(syncMessage))}</span>`;
   document.querySelector('#sync-retry').hidden = !user || syncState === 'synced' || syncState === 'syncing';
 }
 
 function allTasks() {
-  return [...STARTER_TASKS, ...Object.values(data.tasks).filter((task) => task && task.custom && task.id && task.title)];
+  return visibleTasks(data.tasks);
 }
 
 function renderSchedule() {
   const all = allTasks();
   const due = all.filter((task) => isDue(task, selectedDate));
   const completions = data.completions[selectedDate] || {};
-  const dailyProgress = progress(due, completions);
-  document.querySelector('#total-count').innerHTML = `${dailyProgress.total} <small>for this day</small>`;
-  document.querySelector('#done-count').innerHTML = `${dailyProgress.done} <small>${dailyProgress.done ? 'looking good' : 'a fresh start'}</small>`;
-  document.querySelector('#remaining-count').innerHTML = `${dailyProgress.remaining} <small>${dailyProgress.remaining ? 'one at a time' : 'all taken care of'}</small>`;
-  const dateText = parseDate(selectedDate).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  document.querySelector('#date-description').textContent = `${selectedDate === localDate() ? 'Today · ' : ''}${dateText}`;
+  const dailyProgress = progress(due, completions, selectedHour);
+  document.querySelector('#total-count').innerHTML = `${dailyProgress.total} <small>${t('for this day')}</small>`;
+  document.querySelector('#done-count').innerHTML = `${dailyProgress.done} <small>${t(dailyProgress.done ? 'looking good' : 'a fresh start')}</small>`;
+  document.querySelector('#remaining-count').innerHTML = `${dailyProgress.remaining} <small>${t(dailyProgress.remaining ? 'one at a time' : 'all taken care of')}</small>`;
+  const dateText = parseDate(selectedDate).toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  document.querySelector('#date-description').textContent = `${selectedDate === localDate() ? `${t('Today')} · ` : ''}${dateText}`;
   document.querySelector('#schedule-date').value = selectedDate;
-  document.querySelector('#progress-description').textContent = `${dailyProgress.done} of ${dailyProgress.total} tasks complete`;
+  document.querySelector('#progress-description').textContent = t('{done} of {total} tasks complete', dailyProgress);
+  document.querySelector('#hour-controls').hidden = !due.some((task) => task.frequency === 'hourly');
+  document.querySelector('#schedule-hour').innerHTML = Array.from({ length: 24 }, (_, hour) => `<option value="${hour}" ${hour === selectedHour ? 'selected' : ''}>${hourLabel(hour)}</option>`).join('');
   document.querySelector('#progress-percent').textContent = `${dailyProgress.percent}%`;
   document.querySelector('#progress-fill').style.width = `${dailyProgress.percent}%`;
   document.querySelector('.progress-track').setAttribute('aria-valuenow', dailyProgress.percent);
@@ -65,22 +100,24 @@ function renderSchedule() {
     ? all.filter((task) => task.phase === 'weekly' && (!task.startsOn || task.startsOn <= selectedDate))
     : due.filter((task) => selectedPhase === 'all' || task.phase === selectedPhase);
   const filtered = candidates.filter((task) => {
-    const done = !!completions[task.id]?.completed && isDue(task, selectedDate);
+    const done = !!completions[completionId(task, selectedHour)]?.completed && isDue(task, selectedDate);
     return (selectedStatus === 'all' || (selectedStatus === 'done' ? done : !done))
-      && `${task.title} ${task.description}`.toLowerCase().includes(search.toLowerCase());
+      && `${taskTitle(task)} ${taskDescription(task)} ${task.title} ${task.description}`.toLocaleLowerCase(locale()).includes(search.toLocaleLowerCase(locale()));
   });
   const tasksContainer = document.querySelector('#tasks');
   tasksContainer.innerHTML = PHASES.map((phase) => {
     const tasks = filtered.filter((task) => task.phase === phase.id);
     if (!tasks.length) return '';
-    const groupProgress = progress(due.filter((task) => task.phase === phase.id), completions);
-    return `<section class="task-group" aria-labelledby="heading-${phase.id}"><div class="group-heading"><span class="phase-icon ${phase.id}">${icon(phase.icon)}</span><h3 id="heading-${phase.id}">${phase.label}</h3><span class="group-timing">${phase.timing}</span><span class="group-count">${groupProgress.done}/${groupProgress.total}</span></div>${tasks.map((task) => {
+    const groupProgress = progress(due.filter((task) => task.phase === phase.id), completions, selectedHour);
+    return `<section class="task-group" aria-labelledby="heading-${phase.id}"><div class="group-heading"><span class="phase-icon ${phase.id}">${icon(phase.icon)}</span><h3 id="heading-${phase.id}">${t(phase.label)}</h3><span class="group-timing">${t(phase.timing)}</span><span class="group-count">${groupProgress.done}/${groupProgress.total}</span></div>${tasks.map((task) => {
       const dueToday = isDue(task, selectedDate);
-      const completed = dueToday && completions[task.id]?.completed;
-      const record = completions[task.id];
-      return `<div class="task-row ${completed ? 'is-complete' : ''} ${!dueToday ? 'not-due' : ''}"><label class="task-check"><input id="task-${escape(task.id)}" type="checkbox" data-task="${escape(task.id)}" ${completed ? 'checked' : ''} ${!dueToday ? 'disabled' : ''} aria-label="${escape(task.title)}"><span>${icon('check')}</span></label><div class="task-copy"><label for="task-${escape(task.id)}" class="task-title">${escape(task.title)}</label><p>${escape(task.description)}</p>${completed ? `<span class="completion-note">${icon('check')} Completed by ${escape(record.completedBy)} at ${new Date(record.completedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>` : ''}${!dueToday ? `<span class="scheduled-note">Scheduled for ${WEEKDAYS[task.weekday]}</span>` : ''}</div><span class="task-duration">${icon('clock')} ${task.minutes} min</span>${task.custom ? `<button class="icon-button delete-task" data-delete="${escape(task.id)}" aria-label="Delete ${escape(task.title)}">${icon('trash')}</button>` : '<span class="task-end"></span>'}</div>`;
+      const record = completions[completionId(task, selectedHour)];
+      const completed = dueToday && record?.completed;
+      const title = taskTitle(task);
+      const completedText = completed ? t('Completed by {name} at {time}', { name: record.completedBy === 'Device checklist' ? t(record.completedBy) : record.completedBy, time: new Date(record.completedAt).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) }) : '';
+      return `<div class="task-row ${completed ? 'is-complete' : ''} ${!dueToday ? 'not-due' : ''}"><label class="task-check"><input id="task-${escape(task.id)}" type="checkbox" data-task="${escape(task.id)}" ${completed ? 'checked' : ''} ${!dueToday ? 'disabled' : ''} aria-label="${escape(title)}"><span>${icon('check')}</span></label><div class="task-copy"><label for="task-${escape(task.id)}" class="task-title">${escape(title)}</label><p>${escape(taskDescription(task))}</p>${task.frequency === 'hourly' ? `<span class="hourly-note">${icon('clock')} ${t('Every hour · {hour}', { hour: hourLabel(selectedHour) })}</span>` : ''}${completed ? `<span class="completion-note">${icon('check')} ${escape(completedText)}</span>` : ''}${!dueToday ? `<span class="scheduled-note">${t('Scheduled for {day}', { day: t(WEEKDAYS[task.weekday]) })}</span>` : ''}</div><span class="task-duration">${icon('clock')} ${task.minutes} min</span><button class="icon-button delete-task" data-delete="${escape(task.id)}" aria-label="${escape(t('Delete {title}', { title }))}">${icon('trash')}</button></div>`;
     }).join('')}</section>`;
-  }).join('') || `<div class="empty-state">${icon(selectedStatus === 'done' ? 'check' : 'sparkles')}<h3>${selectedStatus === 'done' ? 'A fresh start awaits' : 'All clear here'}</h3><p>${search ? 'No tasks match your search. Try another word.' : selectedStatus === 'done' ? 'Completed tasks will appear here as you go.' : 'There are no tasks in this view. Choose another phase or add a routine.'}</p></div>`;
+  }).join('') || `<div class="empty-state">${icon(selectedStatus === 'done' ? 'check' : 'sparkles')}<h3>${t(selectedStatus === 'done' ? 'A fresh start awaits' : 'All clear here')}</h3><p>${t(search ? 'No tasks match your search. Try another word.' : selectedStatus === 'done' ? 'Completed tasks will appear here as you go.' : 'There are no tasks in this view. Choose another phase or add a routine.')}</p></div>`;
 }
 
 const store = createStore({
@@ -92,6 +129,7 @@ renderAccount();
 
 watchAccount((account) => {
   const changed = user?.uid !== account?.uid;
+  if (changed) document.querySelector('#delete-dialog').close();
   user = account;
   accountReady = true;
   if (changed) store.setAccount(user, selectedDate);
@@ -123,6 +161,10 @@ function changeDate(value) {
   store.setDate(value);
 }
 document.querySelector('#schedule-date').addEventListener('change', (event) => changeDate(event.target.value));
+document.querySelector('#schedule-hour').addEventListener('change', (event) => {
+  selectedHour = Number(event.target.value);
+  renderSchedule();
+});
 document.querySelector('.previous-date').addEventListener('click', () => changeDate(moveDate(selectedDate, -1)));
 document.querySelector('.next-date').addEventListener('click', () => changeDate(moveDate(selectedDate, 1)));
 document.querySelector('#today').addEventListener('click', () => changeDate(localDate()));
@@ -159,30 +201,64 @@ document.querySelector('#search').addEventListener('input', (event) => { search 
 document.querySelector('#tasks').addEventListener('change', (event) => {
   if (event.target.matches('[data-task]')) {
     const id = event.target.dataset.task;
-    store.complete(id, event.target.checked, user?.displayName || user?.email);
+    const task = allTasks().find((item) => item.id === id);
+    if (!task || !isDue(task, selectedDate)) return;
+    store.complete(completionId(task, selectedHour), event.target.checked, user?.displayName || user?.email);
     document.querySelector(`[data-task="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
   }
 });
 document.querySelector('#tasks').addEventListener('click', (event) => {
   const button = event.target.closest('[data-delete]');
   if (!button) return;
-  const task = data.tasks[button.dataset.delete];
-  if (task && window.confirm(`Delete “${task.title}” from your recurring schedule?`)) {
-    store.removeTask(task.id);
+  const task = allTasks().find((item) => item.id === button.dataset.delete);
+  if (!task) return;
+  pendingDeletion = task;
+  document.querySelector('#delete-form').reset();
+  document.querySelector('#delete-code').removeAttribute('aria-invalid');
+  deletionError = '';
+  document.querySelector('#delete-error').hidden = true;
+  document.querySelector('#delete-task-name').textContent = taskTitle(task);
+  document.querySelector('#delete-dialog').showModal();
+  document.querySelector('#delete-code').focus();
+});
+
+const deleteDialog = document.querySelector('#delete-dialog');
+const deleteForm = document.querySelector('#delete-form');
+for (const id of ['close-delete', 'cancel-delete']) document.querySelector(`#${id}`).addEventListener('click', () => deleteDialog.close());
+deleteDialog.addEventListener('close', () => { deleteForm.reset(); pendingDeletion = null; deletionError = ''; });
+deleteForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!pendingDeletion || document.querySelector('#confirm-delete').disabled) return;
+  document.querySelector('#confirm-delete').disabled = true;
+  try {
+    await store.removeTask(pendingDeletion.id, deleteForm.elements.code.value);
+    deleteDialog.close();
+    document.querySelector('#add-task').focus();
     notify('Task removed from your schedule.');
-  }
+  } catch (error) {
+    deletionError = error.message;
+    document.querySelector('#delete-error').textContent = t(deletionError);
+    document.querySelector('#delete-error').hidden = false;
+    deleteForm.elements.code.value = '';
+    deleteForm.elements.code.setAttribute('aria-invalid', 'true');
+    deleteForm.elements.code.focus();
+  } finally { document.querySelector('#confirm-delete').disabled = false; }
 });
 
 const dialog = document.querySelector('#task-dialog');
 const form = document.querySelector('#task-form');
+function updateStartsNote() {
+  document.querySelector('#starts-note').textContent = t('This routine starts on {date}.', { date: parseDate(selectedDate).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' }) });
+}
 document.querySelector('#add-task').addEventListener('click', () => {
   form.reset();
   form.elements.phase.value = selectedPhase === 'all' ? 'opening' : selectedPhase;
   form.elements.frequency.value = selectedPhase === 'weekly' ? 'weekly' : 'daily';
   form.elements.weekday.value = parseDate(selectedDate).getDay();
   document.querySelector('#weekday-label').hidden = form.elements.frequency.value !== 'weekly';
-  document.querySelector('#starts-note').textContent = `This routine starts on ${parseDate(selectedDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}.`;
+  updateStartsNote();
   document.querySelector('#form-error').hidden = true;
+  taskError = '';
   dialog.showModal();
   form.elements.title.focus();
 });
@@ -194,7 +270,7 @@ form.elements.phase.addEventListener('change', () => {
 });
 form.elements.frequency.addEventListener('change', () => {
   document.querySelector('#weekday-label').hidden = form.elements.frequency.value !== 'weekly';
-  if (form.elements.frequency.value === 'daily' && form.elements.phase.value === 'weekly') form.elements.phase.value = 'opening';
+  if (form.elements.frequency.value !== 'weekly' && form.elements.phase.value === 'weekly') form.elements.phase.value = 'opening';
 });
 for (const id of ['close-dialog', 'cancel-task']) document.querySelector(`#${id}`).addEventListener('click', () => dialog.close());
 form.addEventListener('submit', (event) => {
@@ -210,7 +286,8 @@ form.addEventListener('submit', (event) => {
     dialog.close();
     notify('Your new task is on the schedule.');
   } catch (error) {
-    document.querySelector('#form-error').textContent = error.message;
+    taskError = error.message;
+    document.querySelector('#form-error').textContent = t(error.message);
     document.querySelector('#form-error').hidden = false;
   }
 });
@@ -227,4 +304,18 @@ function refreshDay() {
     if (selectedDate === lastDay) changeDate(today);
     lastDay = today;
   }
+  const currentHour = new Date().getHours();
+  if (currentHour !== lastHour) {
+    if (selectedDate === today && selectedHour === lastHour) {
+      selectedHour = currentHour;
+      renderSchedule();
+    }
+    lastHour = currentHour;
+  }
 }
+
+document.querySelectorAll('[data-language]').forEach((button) => button.addEventListener('click', () => {
+  setLanguage(button.dataset.language);
+  updateLanguage();
+}));
+updateLanguage();

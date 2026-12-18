@@ -2,7 +2,7 @@ export const PHASES = [
   { id: 'opening', label: 'Opening', timing: 'Before service', icon: 'sun' },
   { id: 'service', label: 'During service', timing: 'Throughout the day', icon: 'coffee' },
   { id: 'closing', label: 'Closing', timing: 'After service', icon: 'moon' },
-  { id: 'weekly', label: 'Weekly deep clean', timing: 'Every Monday', icon: 'sparkles' },
+  { id: 'weekly', label: 'Weekly deep clean', timing: 'By scheduled weekday', icon: 'sparkles' },
 ];
 
 export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -49,9 +49,18 @@ export function isDue(task, date) {
   return task.frequency !== 'weekly' || parseDate(date).getDay() === task.weekday;
 }
 
-export function progress(tasks, completions) {
+export function completionId(task, hour) {
+  return task.frequency === 'hourly' ? `${task.id}--hour-${String(hour).padStart(2, '0')}` : task.id;
+}
+
+export function visibleTasks(records = {}) {
+  return [...STARTER_TASKS.filter((task) => !records[task.id]?.deleted),
+    ...Object.values(records).filter((task) => task && task.custom && !task.deleted && task.id && task.title)];
+}
+
+export function progress(tasks, completions, hour = new Date().getHours()) {
   const total = tasks.length;
-  const done = tasks.filter((task) => completions[task.id]?.completed).length;
+  const done = tasks.filter((task) => completions[completionId(task, hour)]?.completed).length;
   return { total, done, remaining: total - done, percent: total ? Math.round(done / total * 100) : 0 };
 }
 
@@ -59,7 +68,7 @@ export function validateTask(task) {
   return typeof task.title === 'string' && task.title.trim().length > 0 && task.title.length <= 100
     && typeof task.description === 'string' && task.description.length <= 300
     && PHASES.some((phase) => phase.id === task.phase)
-    && ['daily', 'weekly'].includes(task.frequency)
+    && ['hourly', 'daily', 'weekly'].includes(task.frequency)
     && Number.isInteger(task.weekday) && task.weekday >= 0 && task.weekday <= 6
     && Number.isInteger(task.minutes) && task.minutes >= 1 && task.minutes <= 180
     && /^\d{4}-\d{2}-\d{2}$/.test(task.startsOn);

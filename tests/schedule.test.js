@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STARTER_TASKS, isDue, moveDate, localDate, parseDate, progress, validateTask } from '../src/schedule.js';
+import { STARTER_TASKS, isDue, moveDate, localDate, parseDate, progress, validateTask, completionId, visibleTasks } from '../src/schedule.js';
+import { verifyDeletionCode } from '../src/deletion.js';
 
 test('daily tasks repeat, while weekly tasks only count on their scheduled weekday', () => {
   assert.equal(STARTER_TASKS.filter((task) => isDue(task, '2026-12-21')).length, 14);
@@ -29,5 +30,32 @@ test('custom tasks reject invalid or unbounded input', () => {
   assert.equal(validateTask(task), true);
   for (const invalid of [{ title: '   ' }, { title: 'x'.repeat(101) }, { phase: 'unknown' }, { frequency: 'never' }, { minutes: 0 }, { minutes: 181 }, { weekday: 7 }, { startsOn: 'tomorrow' }]) {
     assert.equal(validateTask({ ...task, ...invalid }), false);
+  }
+});
+
+test('hourly completions are independent across hours without changing daily completions', () => {
+  const hourly = { id: 'hourly-check', frequency: 'hourly' };
+  const daily = { id: 'daily-check', frequency: 'daily' };
+  const records = { [completionId(hourly, 9)]: { completed: true }, [completionId(daily, 9)]: { completed: true } };
+  assert.equal(isDue(hourly, '2026-12-17'), true);
+  assert.equal(progress([hourly, daily], records, 9).done, 2);
+  assert.equal(progress([hourly, daily], records, 10).done, 1);
+  assert.notEqual(completionId(hourly, 9), completionId(hourly, 10));
+  assert.equal(completionId(daily, 9), completionId(daily, 10));
+  assert.equal(validateTask({ title: 'Hourly check', description: '', phase: 'service', frequency: 'hourly', weekday: 4, minutes: 5, startsOn: '2026-12-17' }), true);
+});
+
+test('tombstones remove starter and custom tasks while preserving other tasks', () => {
+  const custom = { id: 'custom-task', title: 'Custom task', custom: true };
+  assert.equal(visibleTasks({ [custom.id]: custom }).length, 15);
+  const records = { 'tables-opening': { id: 'tables-opening', deleted: true }, [custom.id]: { id: custom.id, deleted: true } };
+  assert.equal(visibleTasks(records).length, 13);
+  assert.equal(visibleTasks(records).some((task) => task.id === 'tables-opening'), false);
+});
+
+test('deletion code is exact and case-sensitive; an empty or incorrect code fails', async () => {
+  assert.equal(await verifyDeletionCode('#Br549'), true);
+  for (const value of ['', 'wrong', '#br549', ' #Br549', '#Br549 ', undefined]) {
+    assert.equal(await verifyDeletionCode(value), false);
   }
 });

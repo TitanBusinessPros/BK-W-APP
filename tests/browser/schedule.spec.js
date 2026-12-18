@@ -49,8 +49,9 @@ test('custom task creation, weekly recurrence, escaping, persistence, and deleti
   await expect(page.getByRole('checkbox', { name: title, exact: true })).toHaveCount(0);
   await page.getByLabel('Schedule date').fill('2026-12-24');
   await expect(page.getByRole('checkbox', { name: title, exact: true })).toBeVisible();
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: `Delete ${title}`, exact: true }).click();
+  await page.getByLabel('Security code', { exact: true }).fill('#Br549');
+  await page.getByRole('button', { name: 'Delete task', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: title, exact: true })).toHaveCount(0);
 });
 
