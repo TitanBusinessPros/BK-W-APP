@@ -1,0 +1,60 @@
+import { PHASES, WEEKDAYS } from './schedule.js';
+
+const paths = {
+  sparkles: '<path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/><path d="m20 2 .5 1.5L22 4l-1.5.5L20 6l-.5-1.5L18 4l1.5-.5L20 2Z"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  coffee: '<path d="M4 9h13v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V9Zm13 1h1a3 3 0 0 1 0 6h-1M7 3v2m4-2v2m4-2v2"/>',
+  moon: '<path d="M20.9 13.1A9 9 0 0 1 10.9 3a9 9 0 1 0 10 10.1Z"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  chevron: '<path d="m9 5 7 7-7 7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 11h18m-12 5h.01m4 0h.01m4 0h.01"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+  logout: '<path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4m6-13 5 5-5 5m-7-5h12"/>',
+  trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',
+  close: '<path d="m6 6 12 12M6 18 18 6"/>',
+  leaf: '<path d="M20 3C10 2 3 7 5 14c2 7 15 5 15-11ZM4 21l10-11"/>',
+};
+export const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.sparkles}</svg>`;
+export const googleIcon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M21.6 12.2c0-.7-.1-1.4-.2-2.1H12v4h5.4a4.6 4.6 0 0 1-2 3v2.6h3.3c1.9-1.7 2.9-4.3 2.9-7.5Z"/><path fill="#34a853" d="M12 22c2.7 0 5-.9 6.7-2.4l-3.3-2.6c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3v2.6A10 10 0 0 0 12 22Z"/><path fill="#fbbc05" d="M6.4 13.9a6 6 0 0 1 0-3.8V7.5H3a10 10 0 0 0 0 9l3.4-2.6Z"/><path fill="#ea4335" d="M12 6c1.5 0 2.8.5 3.8 1.5l2.8-2.8A9.6 9.6 0 0 0 12 2a10 10 0 0 0-9 5.5l3.4 2.6A6 6 0 0 1 12 6Z"/></svg>';
+export const escape = (value = '') => String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+
+const roomArt = `<svg class="room-art" viewBox="0 0 430 270" fill="none" aria-hidden="true"><path d="M42 221h351" stroke="#a8b8a0" stroke-width="1.5"/><path d="M114 163V34h185v129" fill="#edf0df" stroke="#99aa91" stroke-width="1.5"/><path d="M124 153V44h165v109" fill="#f7f7e9" stroke="#acb9a0"/><path d="M206 44v109M124 100h165" stroke="#acb9a0"/><path d="M128 96c21-26 43-26 77 0m5 0c26-30 52-26 75 0" stroke="#d7ddc2" stroke-width="15"/><path d="M114 155h185v8H114z" fill="#aab898"/><path d="M72 143v43c0 8 6 14 14 14h22m-29-34h29v34m-30 0-3 21m31-21 3 21" stroke="#8a9b7c" stroke-width="6" stroke-linecap="round"/><path d="M337 143v43c0 8-6 14-14 14h-22m29-34h-29v34m30 0 3 21m-31-21-3 21" stroke="#8a9b7c" stroke-width="6" stroke-linecap="round"/><path d="M147 175h115l-8 11h-99z" fill="#b7a383"/><path d="m164 186-9 35m91-35 9 35" stroke="#9b8b70" stroke-width="5" stroke-linecap="round"/><path d="M200 158h12l-2 17h-8z" fill="#9ea987"/><path d="M206 158v-15m0 8c-12-1-15-9-11-15 9 0 13 5 11 15Zm0-5c10-1 14-8 11-13-9 0-13 6-11 13Z" fill="#7b9270"/><ellipse cx="177" cy="173" rx="13" ry="2" fill="#f6f3e6"/><ellipse cx="236" cy="173" rx="13" ry="2" fill="#f6f3e6"/><path d="M206 12v12m-20 0h40l-6 14h-28z" fill="#baa789"/><path d="M358 204v-37m0 17c-21-2-27-22-19-31 16 2 23 13 19 31Zm0-10c20-1 29-20 22-30-18 2-27 14-22 30Z" fill="#899d78"/><path d="M342 197h32l-5 24h-22z" fill="#c3ae8c"/><path d="m70 53 2 8 8 2-8 2-2 8-2-8-8-2 8-2 2-8Zm263 40 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z" fill="#a7b393"/></svg>`;
+
+export function pageTemplate(date) {
+  return `
+  <aside class="sidebar">
+    <a class="brand" href="#" aria-label="BK-W-APP home"><span class="brand-mark">${icon('sparkles')}</span><span>BK-W<span class="brand-app">CLEANING APP</span></span></a>
+    <div class="workspace"><span class="workspace-icon">${icon('coffee')}</span><span><strong>Restaurant workspace</strong><small>The details make the difference.</small></span></div>
+    <p class="nav-label">WORKSPACE</p>
+    <nav aria-label="Workspace"><a class="nav-item active" href="#schedule" data-nav="schedule">${icon('grid')} Dining room <span class="nav-dot"></span></a><a class="nav-item" href="#schedule" data-nav="weekly">${icon('calendar')} <span>Weekly routine</span></a></nav>
+    <div class="sidebar-note">${icon('leaf')}<p>A little care.<br><strong>A better every day.</strong></p><span>Keep your space guest-ready,<br>one task at a time.</span></div>
+    <div class="sidebar-footer"><span class="connection-dot"></span> BK-W-APP <span>v0.1</span></div>
+  </aside>
+  <div class="main-shell">
+    <header class="topbar"><div class="breadcrumb">Workspace ${icon('chevron')} <strong>Dining room</strong></div><div id="account" class="account"></div></header>
+    <main>
+      <div class="page-intro"><div><p class="eyebrow">A LITTLE CARE GOES A LONG WAY</p><h1>Dining room</h1><p class="muted">A fresh space for every guest, every day.</p></div><button class="button primary" id="add-task">${icon('plus')} Add task</button></div>
+      <section class="welcome-card" aria-labelledby="welcome-title"><div class="welcome-copy"><span class="pill">${icon('sparkles')} THE DAILY RESET</span><h2 id="welcome-title">A clean room.<br>A great first impression.</h2><p>Small routines, thoughtful details.<br>Let’s get the dining room ready for a great service.</p><a href="#schedule" class="text-link">Your cleaning schedule ${icon('arrow')}</a></div>${roomArt}</section>
+      <section class="stats" aria-label="Daily progress">${[['grid', 'sage', 'Scheduled tasks', 'total-count', 'for this day'], ['check', 'mint', 'Completed', 'done-count', 'a fresh start'], ['clock', 'sand', 'Still to do', 'remaining-count', 'one at a time']].map(([symbol, color, title, id, hint]) => `<div class="stat"><span class="stat-icon ${color}">${icon(symbol)}</span><div><span class="stat-label">${title}</span><strong id="${id}">0 <small>${hint}</small></strong></div></div>`).join('')}</section>
+      <section id="schedule" class="schedule-section" aria-labelledby="schedule-title">
+        <div class="section-heading"><div><h2 id="schedule-title">Cleaning schedule</h2><p class="muted" id="date-description"></p></div><div class="date-controls"><button class="icon-button previous-date" aria-label="Previous day">${icon('chevron')}</button><label class="date-picker">${icon('calendar')}<input type="date" id="schedule-date" aria-label="Schedule date" value="${date}" min="2020-01-01" max="2099-12-31"></label><button class="icon-button next-date" aria-label="Next day">${icon('chevron')}</button><button class="button today-button" id="today">Today</button></div></div>
+        <div class="phase-tabs" role="tablist" aria-label="Cleaning phase"><button class="phase-tab active" data-phase="all" role="tab" aria-selected="true">All tasks <span></span></button>${PHASES.map((phase) => `<button class="phase-tab" data-phase="${phase.id}" role="tab" aria-selected="false">${icon(phase.icon)} ${phase.label} <span></span></button>`).join('')}</div>
+        <div class="schedule-card"><div class="list-toolbar"><div class="status-filters" role="group" aria-label="Task status"><button class="status-filter active" data-status="all" aria-pressed="true">All</button><button class="status-filter" data-status="todo" aria-pressed="false">To do</button><button class="status-filter" data-status="done" aria-pressed="false">Completed</button></div><label class="search">${icon('search')}<input type="search" id="search" placeholder="Find a task…" aria-label="Find a task"></label></div>
+        <div class="progress-header"><span id="progress-description"></span><span id="progress-percent"></span></div><div class="progress-track" role="progressbar" aria-label="Daily task completion" aria-valuemin="0" aria-valuemax="100"><div id="progress-fill"></div></div>
+        <div id="tasks" role="tabpanel" aria-label="Cleaning tasks"></div><div class="list-footer"><span>${icon('calendar')} Daily routines repeat each day. Weekly tasks follow their scheduled day.</span><span id="save-status" role="status"></span></div></div>
+      </section>
+      <div class="bottom-note">${icon('leaf')} A welcoming restaurant starts with the little things.</div>
+    </main>
+    <footer class="page-footer"><span>BK-W-APP <span class="footer-divider">/</span> A cleaner space. A better service.</span><button class="text-button" id="sync-retry" hidden>Retry account sync</button></footer>
+  </div>
+  <div id="notification" class="notification" role="status" hidden><span></span><button class="icon-button" aria-label="Dismiss notification">${icon('close')}</button></div>
+  <dialog id="task-dialog" aria-labelledby="task-dialog-title"><form id="task-form"><div class="dialog-heading"><div><p class="eyebrow">DINING ROOM</p><h2 id="task-dialog-title">A new little routine</h2></div><button type="button" class="icon-button" id="close-dialog" aria-label="Close task form">${icon('close')}</button></div><p class="muted">Add a cleaning task to your schedule.</p>
+    <label>Task name<input name="title" placeholder="e.g. Polish the entrance handles" required maxlength="100"></label><label>Instructions <span class="optional">(optional)</span><textarea name="description" placeholder="What needs to be done?" maxlength="300" rows="3"></textarea></label>
+    <div class="form-row"><label>Cleaning phase<select name="phase" aria-label="Cleaning phase">${PHASES.map((phase) => `<option value="${phase.id}">${phase.label}</option>`).join('')}</select></label><label>Estimated minutes<input name="minutes" type="number" min="1" max="180" value="5" required></label></div>
+    <div class="form-row"><label>Repeats<select name="frequency" aria-label="Repeats"><option value="daily">Every day</option><option value="weekly">Every week</option></select></label><label id="weekday-label" hidden>On<select name="weekday" aria-label="On">${WEEKDAYS.map((day, index) => `<option value="${index}">${day}</option>`).join('')}</select></label></div>
+    <p class="form-note" id="starts-note"></p><p id="form-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" class="button" id="cancel-task">Cancel</button><button type="submit" class="button primary">${icon('plus')} Add to schedule</button></div></form></dialog>`;
+}

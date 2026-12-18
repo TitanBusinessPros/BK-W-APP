@@ -1,0 +1,177 @@
+import { getFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, setDoc, deleteDoc } from 'firebase/firestore';
+import { app, useEmulators } from './firebase.js';
+import { validateTask } from './schedule.js';
+
+const db = getFirestore(app);
+if (useEmulators) connectFirestoreEmulator(db, '127.0.0.1', 8080);
+const fresh = () => ({ tasks: {}, completions: {}, pending: {} });
+
+// Each Google account has an isolated cache. The device checklist stays separate.
+export function createStore({ storage, onChange, onStatus }) {
+  let uid = null;
+  let key;
+  let state = fresh();
+  let date;
+  let generation = 0;
+  let unsubscribers = [];
+  let flushing = null;
+  let blocked = false;
+  let localAvailable = true;
+  let loaded = new Set();
+  let subscription = 0;
+  let syncTimeout;
+
+  // Access to localStorage itself can throw in a restricted browser.
+  if (!storage) {
+    try { storage = globalThis.localStorage; } catch { /* Report the failure when saving. */ }
+  }
+
+  function persist() {
+    try {
+      storage.setItem(key, JSON.stringify(state));
+      localAvailable = true;
+    } catch {
+      localAvailable = false;
+      onStatus('memory', 'Device storage is unavailable. Keep this page open until your changes sync.');
+    }
+  }
+
+  function reportLocal() {
+    onStatus(localAvailable ? 'local' : 'memory', localAvailable ? 'Saved on this device' : 'Changes are only saved while this page stays open');
+  }
+
+  function syncError() {
+    blocked = true;
+    onStatus('local', localAvailable
+      ? 'Saved on this device. Account sync is unavailable; check your connection or Firebase setup.'
+      : 'Account sync and device storage are unavailable. Keep this page open to retain your changes.');
+  }
+
+  function emit() { onChange(state); }
+
+  function subscribe() {
+    clearTimeout(syncTimeout);
+    const ownSubscription = ++subscription;
+    unsubscribers.forEach((unsubscribe) => unsubscribe());
+    unsubscribers = [];
+    loaded = new Set();
+    if (!uid) { reportLocal(); return; }
+    if (blocked) { syncError(); return; }
+    onStatus('syncing', 'Connecting to your account…');
+    const ownGeneration = generation;
+    const selectedDate = date;
+    syncTimeout = setTimeout(() => {
+      if (subscription === ownSubscription && (loaded.size < 2 || Object.keys(state.pending).length)) {
+        onStatus('local', localAvailable
+          ? 'Saved on this device. Waiting for account sync; check your connection or Firebase setup.'
+          : 'Account sync is unavailable. Keep this page open to retain your changes.');
+      }
+    }, 8000);
+    const paths = [
+      { name: 'tasks', path: `users/${uid}/cleaningTasks`, apply: (items) => { state.tasks = items; } },
+      { name: `days/${selectedDate}/completions`, path: `users/${uid}/days/${selectedDate}/completions`, apply: (items) => { state.completions[selectedDate] = items; } },
+    ];
+    for (const { name, path, apply } of paths) {
+      unsubscribers.push(onSnapshot(collection(db, path), { includeMetadataChanges: true }, (snapshot) => {
+        if (generation !== ownGeneration || subscription !== ownSubscription || snapshot.metadata.fromCache) return;
+        const items = Object.fromEntries(snapshot.docs.map((item) => [item.id, item.data()]));
+        // Pending local records take precedence until the server acknowledges them.
+        for (const [pendingPath, mutation] of Object.entries(state.pending)) {
+          const prefix = `${name}/`;
+          if (pendingPath.startsWith(prefix)) {
+            const id = pendingPath.slice(prefix.length);
+            if (mutation.data === null) delete items[id];
+            else items[id] = mutation.data;
+          }
+        }
+        apply(items);
+        loaded.add(name);
+        persist();
+        emit();
+        if (!Object.keys(state.pending).length && loaded.size === 2) onStatus('synced', 'Saved to your Google account');
+      }, () => {
+        if (generation === ownGeneration && subscription === ownSubscription) syncError();
+      }));
+    }
+    void flush();
+  }
+
+  function remotePath(path) {
+    return `users/${uid}/${path.startsWith('tasks/') ? path.replace('tasks/', 'cleaningTasks/') : path}`;
+  }
+
+  async function flush() {
+    if (!uid || flushing || blocked) return;
+    const token = {};
+    flushing = token;
+    const ownGeneration = generation;
+    try {
+      for (const [path, mutation] of Object.entries(state.pending)) {
+        if (generation !== ownGeneration) break;
+        onStatus('syncing', 'Saving to your account…');
+        const reference = doc(db, remotePath(path));
+        if (mutation.data === null) await deleteDoc(reference);
+        else await setDoc(reference, mutation.data);
+        if (generation !== ownGeneration) break;
+        if (state.pending[path]?.id === mutation.id) delete state.pending[path];
+        persist();
+      }
+      if (generation === ownGeneration && !Object.keys(state.pending).length && loaded.size === 2) {
+        onStatus('synced', 'Saved to your Google account');
+      }
+    } catch {
+      if (generation === ownGeneration) syncError();
+    } finally {
+      if (flushing === token) {
+        flushing = null;
+        if (Object.keys(state.pending).length && !blocked && uid) void flush();
+      }
+    }
+  }
+
+  function queue(path, data) {
+    if (uid) state.pending[path] = { id: crypto.randomUUID(), data };
+    persist();
+    emit();
+    if (uid) void flush();
+    else reportLocal();
+  }
+
+  return {
+    setAccount(user, selectedDate) {
+      generation++;
+      flushing = null;
+      unsubscribers.forEach((unsubscribe) => unsubscribe());
+      unsubscribers = [];
+      uid = user?.uid ?? null;
+      key = `bk-w-app:cleaning:v1:${uid || 'device'}`;
+      date = selectedDate;
+      blocked = false;
+      localAvailable = true;
+      try {
+        const cached = JSON.parse(storage.getItem(key) || 'null');
+        state = cached && typeof cached.tasks === 'object' && cached.tasks !== null
+          && typeof cached.completions === 'object' && cached.completions !== null
+          && typeof cached.pending === 'object' && cached.pending !== null ? cached : fresh();
+      } catch { state = fresh(); }
+      persist();
+      emit();
+      subscribe();
+    },
+    setDate(value) { date = value; subscribe(); emit(); },
+    complete(taskId, completed, completedBy) {
+      const record = { completed, completedAt: Date.now(), completedBy: (completedBy || 'Device checklist').slice(0, 100) };
+      state.completions[date] ??= {};
+      state.completions[date][taskId] = record;
+      queue(`days/${date}/completions/${taskId}`, record);
+    },
+    addTask(task) {
+      if (!validateTask(task)) throw new Error('Please check the task details.');
+      state.tasks[task.id] = task;
+      queue(`tasks/${task.id}`, task);
+    },
+    removeTask(id) { delete state.tasks[id]; queue(`tasks/${id}`, null); },
+    retry() { blocked = false; subscribe(); },
+    destroy() { generation++; clearTimeout(syncTimeout); unsubscribers.forEach((unsubscribe) => unsubscribe()); },
+  };
+}
