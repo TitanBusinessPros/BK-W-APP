@@ -75,6 +75,8 @@ test('Firestore rules enforce ownership and validate solution updates',async({pa
  const base='http://127.0.0.1:8080/v1/projects/demo-bk-w-app/databases/(default)/documents';
  const headers={Authorization:`Bearer ${token}`};
  expect((await request.get(`${base}/users/${uid}/problems`,{headers})).status()).toBe(200);
+ expect((await request.get(`${base}/users/${uid}/goals`,{headers})).status()).toBe(200);
+ expect((await request.get(`${base}/users/someone-else/goals`,{headers})).status()).toBe(403);
  expect((await request.get(`${base}/users/someone-else/problems`,{headers})).status()).toBe(403);
  expect((await request.get(`${base}/users/${uid}/problems`)).status()).toBe(403);
  const emailAccount=await request.post('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-test-key',{data:{email:`password-only-${Date.now()}@example.test`,password:'emulator-only-test-password',returnSecureToken:true}});
@@ -83,6 +85,8 @@ test('Firestore rules enforce ownership and validate solution updates',async({pa
  expect((await request.get(`${base}/users/${nonGoogle.localId}/problems`,{headers:{Authorization:`Bearer ${nonGoogle.idToken}`}})).status()).toBe(403);
  const problem={fields:{id:{stringValue:'handle'},title:{stringValue:'Loose handle'},description:{stringValue:''},reportedAt:{integerValue:'1'},reportedBy:{stringValue:'Test Cleaner'},solution:{stringValue:'Tighten screws'},status:{stringValue:'resolved'},solutionAt:{integerValue:'2'},solutionBy:{stringValue:'Test Cleaner'}}};
  expect((await request.patch(`${base}/users/${uid}/problems/handle`,{headers,data:problem})).status()).toBe(200);
+ const goal={fields:{...problem.fields,id:{stringValue:'welcome'},title:{stringValue:'Greet guests promptly'}}};
+ expect((await request.patch(`${base}/users/${uid}/goals/welcome`,{headers,data:goal})).status()).toBe(200);
  expect((await request.patch(`${base}/users/someone-else/problems/handle`,{headers,data:problem})).status()).toBe(403);
  for(const invalid of [{solution:{stringValue:'x'.repeat(1001)}},{solution:{stringValue:''}},{status:{stringValue:'invalid'}}]) expect((await request.patch(`${base}/users/${uid}/problems/handle`,{headers,data:{fields:{...problem.fields,...invalid}}})).status()).toBe(403);
 });

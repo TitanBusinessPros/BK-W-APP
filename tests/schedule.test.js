@@ -54,6 +54,13 @@ test('tombstones remove starter and custom tasks while preserving other tasks', 
   assert.equal(visibleTasks(records).some((task) => task.id === 'tables-opening'), false);
 });
 
+test('edited starter routines replace their defaults without appearing twice', () => {
+  const edited = { ...STARTER_TASKS[0], title: 'Prepare every table', startsOn: '2020-01-01', custom: true };
+  const tasks = visibleTasks({ [edited.id]: edited });
+  assert.equal(tasks.length, STARTER_TASKS.length);
+  assert.equal(tasks.find((task) => task.id === edited.id)?.title, 'Prepare every table');
+});
+
 test('deletion code is exact and case-sensitive; an empty or incorrect code fails', async () => {
   assert.equal(await verifyDeletionCode('#Br549'), true);
   for (const value of ['', 'wrong', '#br549', ' #Br549', '#Br549 ', undefined]) {

@@ -6,8 +6,8 @@ import { validateProblem, visibleProblems } from './problems.js';
 
 const db = getFirestore(app);
 if (useEmulators) connectFirestoreEmulator(db, '127.0.0.1', 8080);
-const fresh = () => ({ tasks: {}, problems: {}, completions: {}, pending: {} });
-const SYNC_COLLECTIONS = 3;
+const fresh = () => ({ tasks: {}, problems: {}, goals: {}, completions: {}, pending: {} });
+const SYNC_COLLECTIONS = 4;
 
 // Each Google account has an isolated cache. The device checklist stays separate.
 export function createStore({ storage, onChange, onStatus }) {
@@ -73,6 +73,7 @@ export function createStore({ storage, onChange, onStatus }) {
     const paths = [
       { name: 'tasks', path: `users/${uid}/cleaningTasks`, apply: (items) => { state.tasks = items; } },
       { name: 'problems', path: `users/${uid}/problems`, apply: (items) => { state.problems = items; } },
+      { name: 'goals', path: `users/${uid}/goals`, apply: (items) => { state.goals = items; } },
       { name: `days/${selectedDate}/completions`, path: `users/${uid}/days/${selectedDate}/completions`, apply: (items) => { state.completions[selectedDate] = items; } },
     ];
     for (const { name, path, apply } of paths) {
@@ -160,6 +161,7 @@ export function createStore({ storage, onChange, onStatus }) {
       } catch { state = fresh(); }
       // Existing checklists from earlier versions have no problems collection yet.
       if (!state.problems || typeof state.problems !== 'object' || Array.isArray(state.problems)) state.problems = {};
+      if (!state.goals || typeof state.goals !== 'object' || Array.isArray(state.goals)) state.goals = {};
       persist();
       emit();
       subscribe();
@@ -176,6 +178,14 @@ export function createStore({ storage, onChange, onStatus }) {
       state.tasks[task.id] = task;
       queue(`tasks/${task.id}`, task);
     },
+    updateTask(id, changes) {
+      const task = visibleTasks(state.tasks).find((item) => item.id === id);
+      if (!task) throw new Error('This task is no longer available.');
+      const record = { ...task, ...changes, id, startsOn: task.startsOn || '2020-01-01', custom: true };
+      if (!validateTask(record)) throw new Error('Please check the task details.');
+      state.tasks[id] = record;
+      queue(`tasks/${id}`, record);
+    },
     async removeTask(id, code) {
       const ownGeneration = generation;
       if (!await verifyDeletionCode(code)) throw new Error('Incorrect security code. Try again.');
@@ -190,6 +200,36 @@ export function createStore({ storage, onChange, onStatus }) {
       if (!validateProblem(problem)) throw new Error('Please check the problem details.');
       state.problems[problem.id] = problem;
       queue(`problems/${problem.id}`, problem);
+    },
+    updateProblem(id, changes) {
+      const problem = state.problems[id];
+      if (!problem || problem.deleted) throw new Error('This problem is no longer available.');
+      const record = { ...problem, ...changes, id };
+      if (!validateProblem(record)) throw new Error('Please check the problem details.');
+      state.problems[id] = record;
+      queue(`problems/${id}`, record);
+    },
+    addGoal(goal) {
+      if (!validateProblem(goal)) throw new Error('Please check the goal details.');
+      state.goals[goal.id] = goal;
+      queue(`goals/${goal.id}`, goal);
+    },
+    updateGoal(id, changes) {
+      const goal = state.goals[id];
+      if (!goal || goal.deleted) throw new Error('This goal is no longer available.');
+      const record = { ...goal, ...changes, id };
+      if (!validateProblem(record)) throw new Error('Please check the goal details.');
+      state.goals[id] = record;
+      queue(`goals/${id}`, record);
+    },
+    async removeGoal(id, code) {
+      const ownGeneration = generation;
+      if (!await verifyDeletionCode(code)) throw new Error('Incorrect security code. Try again.');
+      if (generation !== ownGeneration) throw new Error('Deletion cancelled because the account changed.');
+      if (!visibleProblems(state.goals).some((goal) => goal.id === id)) throw new Error('This goal is no longer available.');
+      const record = { id, deleted: true };
+      state.goals[id] = record;
+      queue(`goals/${id}`, record);
     },
     async removeProblem(id, code) {
       const ownGeneration = generation;
@@ -208,6 +248,15 @@ export function createStore({ storage, onChange, onStatus }) {
       if (!validateProblem(record)) throw new Error('Please check the solution details.');
       state.problems[id] = record;
       queue(`problems/${id}`, record);
+    },
+    saveGoalSolution(id, solution, resolved, author) {
+      const goal = state.goals[id];
+      if (!goal || goal.deleted) throw new Error('This goal is no longer available.');
+      if (resolved && !solution.trim()) throw new Error('Add a solution before marking this problem resolved.');
+      const record = { ...goal, solution: solution.trim(), status: resolved ? 'resolved' : 'open', solutionBy: author.slice(0, 100), solutionAt: Date.now() };
+      if (!validateProblem(record)) throw new Error('Please check the solution details.');
+      state.goals[id] = record;
+      queue(`goals/${id}`, record);
     },
     retry() { blocked = false; subscribe(); },
     destroy() { generation++; clearTimeout(syncTimeout); unsubscribers.forEach((unsubscribe) => unsubscribe()); },

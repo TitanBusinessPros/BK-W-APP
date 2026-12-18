@@ -43,6 +43,12 @@ service cloud.firestore {
         && (isDeletion(problemId) || isProblem(problemId));
     }
 
+    match /users/{uid}/goals/{goalId} {
+      allow read: if owns(uid);
+      allow create, update: if owns(uid)
+        && (isDeletion(goalId) || isProblem(goalId));
+    }
+
     function isProblem(problemId) {
       return request.resource.data.keys().hasOnly(['id', 'title', 'description', 'reportedAt', 'reportedBy', 'solution', 'solutionBy', 'solutionAt', 'status'])
         && request.resource.data.id == problemId

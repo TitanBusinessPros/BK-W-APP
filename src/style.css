@@ -425,7 +425,9 @@ form > .muted { font-size: 16px; }
 form label.checkbox-label { flex-direction: row; align-items: center; gap: 12px; }
 .checkbox-label input { width: 22px; height: 22px; flex-shrink: 0; }
 .form-note { font-size: 14px; }
-#solution-error, #problem-error, #delete-error, #form-error { font-size: 16px; line-height: 1.6; color: #a4432c; }
+#solution-error, #problem-error, #goal-error, #delete-error, #form-error { font-size: 16px; line-height: 1.6; color: #a4432c; }
+#problems-list [data-edit-problem], #goals-list [data-edit-goal] { margin: 14px 0 0 8px; font-size: 15px; }
+.task-row [data-edit-task] { flex-shrink: 0; font-size: 15px; }
 #solution-target { font-size: 18px; line-height: 1.6; font-weight: 600; overflow-wrap: anywhere; }
 .notification { font-size: 16px; }
 dialog { width: min(560px, calc(100vw - 28px)); }
@@ -505,6 +507,8 @@ dialog { width: min(560px, calc(100vw - 28px)); }
   .task-copy p { font-size: 16px; }
   .task-duration { font-size: 13px; }
   .task-row .task-copy { padding-bottom: 25px; }
+  .task-row { flex-wrap: wrap; }
+  .task-row .task-copy { flex-basis: calc(100% - 45px); }
   .problem-copy h3 { font-size: 18px; }
   .problem-copy p { font-size: 16px; }
   .problem-meta { font-size: 13px; }

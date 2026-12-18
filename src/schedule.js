@@ -54,8 +54,8 @@ export function completionId(task, hour) {
 }
 
 export function visibleTasks(records = {}) {
-  return [...STARTER_TASKS.filter((task) => !records[task.id]?.deleted),
-    ...Object.values(records).filter((task) => task && task.custom && !task.deleted && task.id && task.title)];
+  return [...STARTER_TASKS.filter((task) => !records[task.id]?.deleted).map((task) => records[task.id]?.title ? records[task.id] : task),
+    ...Object.values(records).filter((task) => task && task.custom && !task.deleted && task.id && task.title && !STARTER_TASKS.some((starter) => starter.id === task.id))];
 }
 
 export function progress(tasks, completions, hour = new Date().getHours()) {
