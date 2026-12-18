@@ -20,6 +20,7 @@ async function signIn(page, email, name) {
 }
 
 async function addProblem(page, title) {
+  await page.getByRole('tab', { name: 'Current known problems', exact: true }).click();
   await page.getByRole('button', { name: 'Add problem', exact: true }).click();
   await page.getByLabel('Problem name', { exact: true }).fill(title);
   await page.getByLabel('Details').fill('Needs attention at the restaurant.');
@@ -37,6 +38,7 @@ test('Google popup sign-in, cross-device sync, sign-out, and account isolation',
   await signIn(page, email, 'Test Cleaner');
   await expect(page.getByRole('heading', { name: 'Device-only problem', exact: true })).toHaveCount(0);
   await addProblem(page, 'Account entrance problem');
+  await page.getByRole('tab', { name: 'Dining room', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).not.toBeChecked();
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await page.getByLabel('Task name').fill('Polish the host stand');
@@ -65,12 +67,15 @@ test('Google popup sign-in, cross-device sync, sign-out, and account isolation',
     await second.goto('/');
     await second.getByLabel('Schedule date').fill('2026-12-17');
     await signIn(second, email, 'Test Cleaner');
+    await second.getByRole('tab', { name: 'Current known problems', exact: true }).click();
     await expect(second.getByRole('heading', { name: 'Account entrance problem', exact: true })).toBeVisible();
     await expect(second.locator('#problems-list')).toContainText('Test Cleaner');
     await second.getByRole('button', { name: 'Delete problem: Account entrance problem', exact: true }).click();
     await second.getByLabel('Security code', { exact: true }).fill('#Br549');
     await second.getByRole('button', { name: 'Delete problem', exact: true }).click();
+    await second.getByRole('button', { name: 'Dismiss notification' }).click();
     await expect(page.getByRole('heading', { name: 'Account entrance problem', exact: true })).toHaveCount(0);
+    await second.getByRole('tab', { name: 'Dining room', exact: true }).click();
     await expect(second.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).toHaveCount(0);
     await second.getByLabel('Hour', { exact: true }).selectOption('9');
     await expect(second.getByRole('checkbox', { name: 'Hourly floor check', exact: true })).toBeChecked();
@@ -83,12 +88,16 @@ test('Google popup sign-in, cross-device sync, sign-out, and account isolation',
   } finally { await otherDevice.close(); }
 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('tab', { name: 'Current known problems', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Device-only problem', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Dining room', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Polish the host stand', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Dismiss notification' }).click();
   await signIn(page, `other-${Date.now()}@example.test`, 'Another Cleaner');
+  await page.getByRole('tab', { name: 'Current known problems', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No known problems', exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Dining room', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).not.toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'Polish the host stand', exact: true })).toHaveCount(0);
 });
@@ -126,6 +135,7 @@ test('offline account changes remain local and sync after reconnecting', async (
   await signIn(page, `offline-${Date.now()}@example.test`, 'Offline Cleaner');
   await context.setOffline(true);
   await addProblem(page, 'Offline problem');
+  await page.getByRole('tab', { name: 'Dining room', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true }).check();
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).toBeChecked();
   expect(await page.evaluate(() => Object.keys(JSON.parse(Object.values(localStorage).find((value) => value.includes('"pending"') && value.includes('tables-opening'))).pending).length)).toBeGreaterThan(0);
@@ -134,6 +144,7 @@ test('offline account changes remain local and sync after reconnecting', async (
   await page.reload();
   await page.getByLabel('Schedule date').fill('2026-12-17');
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).toBeChecked();
+  await page.getByRole('tab', { name: 'Current known problems', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Offline problem', exact: true })).toBeVisible();
   await context.setOffline(true);
   await page.getByRole('button', { name: 'Delete problem: Offline problem', exact: true }).click();

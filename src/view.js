@@ -1,4 +1,5 @@
 import { PHASES, WEEKDAYS } from './schedule.js';
+import { CATEGORIES } from './categories.js';
 
 const paths = {
   sparkles: '<path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/><path d="m20 2 .5 1.5L22 4l-1.5.5L20 6l-.5-1.5L18 4l1.5-.5L20 2Z"/>',
@@ -31,20 +32,18 @@ export function pageTemplate(date) {
     <a class="brand" href="#" aria-label="BK-W-APP home"><span class="brand-mark">${icon('sparkles')}</span><span>BK-W<span class="brand-app">CLEANING APP</span></span></a>
     <div class="workspace"><span class="workspace-icon">${icon('coffee')}</span><span><strong>Restaurant workspace</strong><small>The details make the difference.</small></span></div>
     <p class="nav-label">WORKSPACE</p>
-    <nav aria-label="Workspace"><a class="nav-item active" href="#schedule" data-nav="schedule">${icon('grid')} Dining room <span class="nav-dot"></span></a><a class="nav-item" href="#schedule" data-nav="weekly" aria-label="Weekly routine">${icon('calendar')} <span>Weekly routine</span></a><a class="nav-item" href="#problems" aria-label="Known problems">${icon('alert')} <span>Known problems</span></a></nav>
+    <nav aria-label="Workspace">${CATEGORIES.map((category) => `<a class="nav-item" href="#${category.id}" data-category-link="${category.id}" aria-label="${category.label}">${icon(category.icon)} <span>${category.label}</span></a>`).join('')}</nav>
     <div class="sidebar-note">${icon('leaf')}<p>A little care.<br><strong>A better every day.</strong></p><span>Keep your space guest-ready,<br>one task at a time.</span></div>
     <div class="sidebar-footer"><span class="connection-dot"></span> BK-W-APP <span>v0.1</span></div>
   </aside>
   <div class="main-shell">
-    <header class="topbar"><div class="breadcrumb">Workspace ${icon('chevron')} <strong>Dining room</strong></div><div class="topbar-actions"><div class="language-toggle" role="group" aria-label="English / Español"><button type="button" data-language="en" lang="en" aria-pressed="true">English</button><button type="button" data-language="es" lang="es" aria-pressed="false">Español</button></div><div id="account" class="account"></div></div></header>
+    <header class="topbar"><div class="breadcrumb">Workspace ${icon('chevron')} <strong id="current-category">Dining room</strong></div><div class="topbar-actions"><div class="language-toggle" role="group" aria-label="English / Español"><button type="button" data-language="en" lang="en" aria-pressed="true">English</button><button type="button" data-language="es" lang="es" aria-pressed="false">Español</button></div><div id="account" class="account"></div></div></header>
     <main>
+      <div class="category-tabs" role="tablist" aria-label="Restaurant categories">${CATEGORIES.map((category, index) => `<button class="category-tab" id="category-tab-${category.id}" data-category="${category.id}" type="button" role="tab" aria-selected="${index === 0}" aria-controls="category-panel-${category.id}" tabindex="${index === 0 ? 0 : -1}">${icon(category.icon)} <span>${category.label}</span></button>`).join('')}</div>
+      <div id="category-panel-dining-room" data-category-panel="dining-room" role="tabpanel" aria-labelledby="category-tab-dining-room">
       <div class="page-intro"><div><p class="eyebrow">A LITTLE CARE GOES A LONG WAY</p><h1>Dining room</h1><p class="muted">A fresh space for every guest, every day.</p></div><button class="button primary" id="add-task">${icon('plus')} Add task</button></div>
       <section class="welcome-card" aria-labelledby="welcome-title"><div class="welcome-copy"><span class="pill">${icon('sparkles')} THE DAILY RESET</span><h2 id="welcome-title">A clean room.<br>A great first impression.</h2><p>Small routines, thoughtful details.<br>Let’s get the dining room ready for a great service.</p><a href="#schedule" class="text-link">Your cleaning schedule ${icon('arrow')}</a></div>${roomArt}</section>
       <section class="stats" aria-label="Daily progress">${[['grid', 'sage', 'Scheduled tasks', 'total-count', 'for this day'], ['check', 'mint', 'Completed', 'done-count', 'a fresh start'], ['clock', 'sand', 'Still to do', 'remaining-count', 'one at a time']].map(([symbol, color, title, id, hint]) => `<div class="stat"><span class="stat-icon ${color}">${icon(symbol)}</span><div><span class="stat-label">${title}</span><strong id="${id}">0 <small>${hint}</small></strong></div></div>`).join('')}</section>
-      <section id="problems" class="problems-section" aria-labelledby="problems-title">
-        <div class="section-heading"><div><h2 id="problems-title">Current known problems</h2><p class="muted">Keep track of issues that need attention around the restaurant.</p></div><button class="button primary" id="add-problem">${icon('plus')} Add problem</button></div>
-        <div class="schedule-card"><div class="problems-summary"><span class="problem-indicator">${icon('alert')}</span><span id="problem-count" role="status"></span></div><div id="problems-list"></div><div class="list-footer"><span>Problems stay on this list until removed.</span><span id="problem-save-status" role="status"></span></div></div>
-      </section>
       <section id="schedule" class="schedule-section" aria-labelledby="schedule-title">
         <div class="section-heading"><div><h2 id="schedule-title">Cleaning schedule</h2><p class="muted" id="date-description"></p></div><div class="date-controls"><button class="icon-button previous-date" aria-label="Previous day">${icon('chevron')}</button><label class="date-picker">${icon('calendar')}<input type="date" id="schedule-date" aria-label="Schedule date" value="${date}" min="2020-01-01" max="2099-12-31"></label><button class="icon-button next-date" aria-label="Next day">${icon('chevron')}</button><button class="button today-button" id="today">Today</button></div></div>
         <div class="hour-controls" id="hour-controls" hidden><label>Hour <select id="schedule-hour" aria-label="Hour"></select></label><p>Hourly tasks are recorded separately for each selected hour.</p></div>
@@ -54,6 +53,13 @@ export function pageTemplate(date) {
         <div id="tasks" role="tabpanel" aria-label="Cleaning tasks"></div><div class="list-footer"><span>${icon('calendar')} Daily routines repeat each day. Weekly tasks follow their scheduled day.</span><span id="save-status" role="status"></span></div></div>
       </section>
       <div class="bottom-note">${icon('leaf')} A welcoming restaurant starts with the little things.</div>
+      </div>
+      <div id="category-panel-problems" data-category-panel="problems" role="tabpanel" aria-labelledby="category-tab-problems" hidden>
+      <section id="problems-content" class="problems-section" aria-labelledby="problems-title">
+        <div class="page-intro"><div><h1 id="problems-title">Current known problems</h1><p class="muted">Keep track of issues that need attention around the restaurant.</p></div><button class="button primary" id="add-problem">${icon('plus')} Add problem</button></div>
+        <div class="schedule-card"><div class="problems-summary"><span class="problem-indicator">${icon('alert')}</span><span id="problem-count" role="status"></span></div><div id="problems-list"></div><div class="list-footer"><span>Problems stay on this list until removed.</span><span id="problem-save-status" role="status"></span></div></div>
+      </section>
+      </div>
     </main>
     <footer class="page-footer"><span>BK-W-APP <span class="footer-divider">/</span> A cleaner space. A better service.</span><button class="text-button" id="sync-retry" hidden>Retry account sync</button></footer>
   </div>

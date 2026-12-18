@@ -1,4 +1,5 @@
 const spanish = {
+  'Restaurant categories': 'Categorías del restaurante',
   'Known problems': 'Problemas conocidos',
   'Current known problems': 'Problemas actuales conocidos',
   'Keep track of issues that need attention around the restaurant.': 'Registra los problemas del restaurante que necesitan atención.',

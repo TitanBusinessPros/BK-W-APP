@@ -3,6 +3,7 @@ import { PHASES, WEEKDAYS, localDate, parseDate, moveDate, isDue, progress, comp
 import { t, getLanguage, setLanguage, locale, bindTranslations } from './i18n.js';
 import { createStore } from './store.js';
 import { visibleProblems } from './problems.js';
+import { CATEGORIES, categoryFromHash } from './categories.js';
 import { icon, googleIcon, escape, pageTemplate } from './view.js';
 import './style.css';
 
@@ -24,6 +25,7 @@ let deletionError = '';
 let pendingDeletion = null;
 let taskError = '';
 let problemError = '';
+let currentCategory = categoryFromHash(window.location.hash);
 
 document.querySelector('#app').innerHTML = pageTemplate(selectedDate);
 const translateTemplate = bindTranslations(document.querySelector('#app'));
@@ -44,7 +46,56 @@ function updateLanguage() {
   if (problemError) document.querySelector('#problem-error').textContent = t(problemError);
   if (pendingDeletion) renderDeletion();
   updateStartsNote();
+  renderCategory();
 }
+
+function renderCategory() {
+  document.querySelectorAll('[data-category-panel]').forEach((panel) => {
+    panel.hidden = panel.dataset.categoryPanel !== currentCategory.id;
+  });
+  document.querySelectorAll('[data-category]').forEach((tab) => {
+    const active = tab.dataset.category === currentCategory.id;
+    tab.setAttribute('aria-selected', active);
+    tab.tabIndex = active ? 0 : -1;
+  });
+  document.querySelectorAll('[data-category-link]').forEach((link) => {
+    const active = link.dataset.categoryLink === currentCategory.id;
+    link.classList.toggle('active', active);
+    if (active) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  document.querySelector('#current-category').textContent = t(currentCategory.label);
+  document.title = `${t(currentCategory.label)} · BK-W-APP`;
+}
+
+function navigateCategory(id) {
+  currentCategory = CATEGORIES.find((category) => category.id === id) || CATEGORIES[0];
+  const hash = `#${currentCategory.id}`;
+  if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+  renderCategory();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+function syncCategoryFromURL() {
+  currentCategory = categoryFromHash(window.location.hash);
+  renderCategory();
+}
+window.addEventListener('popstate', syncCategoryFromURL);
+window.addEventListener('hashchange', syncCategoryFromURL);
+document.querySelectorAll('[data-category]').forEach((tab) => tab.addEventListener('click', () => navigateCategory(tab.dataset.category)));
+document.querySelectorAll('[data-category-link]').forEach((link) => link.addEventListener('click', (event) => {
+  event.preventDefault();
+  navigateCategory(link.dataset.categoryLink);
+}));
+document.querySelector('.category-tabs').addEventListener('keydown', (event) => {
+  const tabs = [...document.querySelectorAll('[data-category]')];
+  const index = tabs.indexOf(document.activeElement);
+  if (index < 0 || !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+  navigateCategory(tabs[next].dataset.category);
+  tabs[next].focus();
+});
 
 function taskTitle(task) { return task.custom ? task.title : t(task.title); }
 function taskDescription(task) { return task.custom ? task.description : t(task.description); }
@@ -202,7 +253,6 @@ document.querySelector('#today').addEventListener('click', () => changeDate(loca
 
 function selectPhase(phase) {
   selectedPhase = phase;
-  document.querySelectorAll('[data-nav]').forEach((link) => link.classList.toggle('active', link.dataset.nav === (phase === 'weekly' ? 'weekly' : 'schedule')));
   renderSchedule();
 }
 document.querySelectorAll('[data-phase]').forEach((button) => button.addEventListener('click', () => selectPhase(button.dataset.phase)));
@@ -215,8 +265,7 @@ document.querySelector('.phase-tabs').addEventListener('keydown', (event) => {
   buttons[next].focus();
   selectPhase(buttons[next].dataset.phase);
 });
-document.querySelectorAll('[data-nav]').forEach((link) => link.addEventListener('click', () => selectPhase(link.dataset.nav === 'weekly' ? 'weekly' : 'all')));
-document.querySelector('.brand').addEventListener('click', () => { search = ''; document.querySelector('#search').value = ''; selectPhase('all'); setStatus('all'); changeDate(localDate()); });
+document.querySelector('.brand').addEventListener('click', (event) => { event.preventDefault(); navigateCategory('dining-room'); search = ''; document.querySelector('#search').value = ''; selectPhase('all'); setStatus('all'); changeDate(localDate()); });
 
 function setStatus(status) {
   selectedStatus = status;
