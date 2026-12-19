@@ -78,6 +78,12 @@ export function pageTemplate(date) {
         <div class="schedule-card"><div class="problems-summary"><span class="problem-indicator">${icon('sparkles')}</span><span id="topic-count" role="status"></span></div><div id="topics-list"></div></div>
       </section>
       </div>
+      <div id="category-panel-future-promotions" data-category-panel="future-promotions" role="tabpanel" aria-labelledby="category-tab-future-promotions" hidden>
+      <section class="problems-section" aria-labelledby="promotions-title">
+        <div class="page-intro"><div><h1 id="promotions-title">Future Promotions</h1><p class="muted">Plan upcoming promotions and share the details.</p></div><button class="button primary" id="add-promotion">${icon('plus')} Add topic</button></div>
+        <div class="schedule-card"><div class="problems-summary"><span class="problem-indicator">${icon('sparkles')}</span><span id="promotion-count" role="status"></span></div><div id="promotions-list"></div></div>
+      </section>
+      </div>
     </main>
     <footer class="page-footer"><span>BK-W-APP <span class="footer-divider">/</span> A cleaner space. A better service.</span><button class="text-button" id="sync-retry" hidden>Retry account sync</button></footer>
   </div>

@@ -1,4 +1,12 @@
 const spanish = {
+  'Future Promotions': 'Promociones futuras',
+  'Plan upcoming promotions and share the details.': 'Planifica las próximas promociones y comparte los detalles.',
+  'Add a future promotion topic': 'Agregar un tema de promoción futura',
+  'Edit future promotion topic': 'Editar tema de promoción futura',
+  '1 future promotion topic': '1 tema de promoción futura',
+  '{count} future promotion topics': '{count} temas de promociones futuras',
+  'No future promotion topics yet': 'Aún no hay temas de promociones futuras',
+  'Add a topic to plan a promotion.': 'Agrega un tema para planificar una promoción.',
   'Translating...': 'Traduciendo...',
   'Translation unavailable': 'Traducción no disponible',
   'Team Morale': 'Moral del equipo',

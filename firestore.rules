@@ -57,8 +57,9 @@ service cloud.firestore {
     }
 
     function isTopic(topicId) {
-      return request.resource.data.keys().hasOnly(['id', 'title', 'body', 'createdAt'])
+      return request.resource.data.keys().hasOnly(['id', 'title', 'body', 'createdAt', 'category'])
         && request.resource.data.id == topicId
+        && request.resource.data.get('category', 'team-morale') in ['team-morale', 'future-promotions']
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 120

@@ -64,6 +64,8 @@ test('category tabs work with the keyboard and preserve Spanish labels', async (
   await page.keyboard.press('Home');
   await expect(dining).toBeFocused();
   await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: 'Promociones futuras', exact: true })).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('tab', { name: 'Moral del equipo', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('tab', { name: 'Objetivos de servicio al cliente', exact: true })).toBeFocused();

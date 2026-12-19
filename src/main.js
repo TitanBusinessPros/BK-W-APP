@@ -201,17 +201,21 @@ function renderProblems() { renderIssueList('problem'); }
 function renderGoals() { renderIssueList('goal'); }
 
 function renderTopics() {
-  const topics = visibleTopics(data.topics);
-  document.querySelector('#topic-count').textContent = t(topics.length === 1 ? '1 team morale topic' : '{count} team morale topics', { count: topics.length });
-  const list = document.querySelector('#topics-list');
+  const allTopics = visibleTopics(data.topics);
+  for (const category of ['team-morale', 'future-promotions']) {
+  const promotions = category === 'future-promotions';
+  const topics = allTopics.filter((topic) => (topic.category || 'team-morale') === category);
+  document.querySelector(promotions ? '#promotion-count' : '#topic-count').textContent = t(topics.length === 1 ? promotions ? '1 future promotion topic' : '1 team morale topic' : promotions ? '{count} future promotion topics' : '{count} team morale topics', { count: topics.length });
+  const list = document.querySelector(promotions ? '#promotions-list' : '#topics-list');
   list.innerHTML = topics.length
     ? `<ul class="problem-list">${topics.map((topic) => {
       const title = contentTranslator.display(topic.title);
       const body = contentTranslator.display(topic.body);
       return `<li class="problem-row"><span class="problem-indicator">${icon('sparkles')}</span><div class="problem-copy"><h3>${escape(title)}</h3>${body ? `<p class="topic-body">${escape(body)}</p>` : ''}<button class="button" data-edit-topic="${escape(topic.id)}" aria-label="${escape(t('Edit topic: {title}', { title }))}">${t('Edit')}</button></div><button class="icon-button delete-task" data-delete-topic="${escape(topic.id)}" aria-label="${escape(t('Delete topic: {title}', { title }))}">${icon('trash')}</button></li>`;
     }).join('')}</ul>`
-    : `<div class="empty-state problem-empty">${icon('sparkles')}<h3>${t('No team morale topics yet')}</h3><p>${t('Add a topic to start the conversation.')}</p></div>`;
+    : `<div class="empty-state problem-empty">${icon('sparkles')}<h3>${t(promotions ? 'No future promotion topics yet' : 'No team morale topics yet')}</h3><p>${t(promotions ? 'Add a topic to plan a promotion.' : 'Add a topic to start the conversation.')}</p></div>`;
   if (topics.length && getLanguage() === 'es') list.insertAdjacentHTML('afterbegin', translationAttribution());
+  }
 }
 
 function renderDeletion() {
@@ -390,7 +394,7 @@ document.querySelector('#goals-list').addEventListener('click', (event) => {
   if (goal) openDeletion('goal', goal);
 });
 
-document.querySelector('#topics-list').addEventListener('click', (event) => {
+for (const selector of ['#topics-list', '#promotions-list']) document.querySelector(selector).addEventListener('click', (event) => {
   const editButton = event.target.closest('[data-edit-topic]');
   if (editButton) { openTopicEditor(editButton.dataset.editTopic); return; }
   const deleteButton = event.target.closest('[data-delete-topic]');
@@ -460,7 +464,7 @@ deleteForm.addEventListener('submit', async (event) => {
     else if (kind === 'problem') await store.removeProblem(item.id, deleteForm.elements.code.value);
     else await store.removeTask(item.id, deleteForm.elements.code.value);
     deleteDialog.close();
-    document.querySelector(kind === 'topic' ? '#add-topic' : kind === 'goal' ? '#add-goal' : kind === 'problem' ? '#add-problem' : scheduleArea === 'back-of-house' ? '#add-boh-task' : '#add-task').focus({ preventScroll: true });
+    document.querySelector(kind === 'topic' ? item.category === 'future-promotions' ? '#add-promotion' : '#add-topic' : kind === 'goal' ? '#add-goal' : kind === 'problem' ? '#add-problem' : scheduleArea === 'back-of-house' ? '#add-boh-task' : '#add-task').focus({ preventScroll: true });
     notify(kind === 'topic' ? 'Topic removed from the list.' : kind === 'goal' ? 'Goal removed from the list.' : kind === 'problem' ? 'Problem removed from the list.' : 'Task removed from your schedule.');
   } catch (error) {
     deletionError = error.message;
@@ -569,13 +573,15 @@ goalForm.addEventListener('submit', (event) => {
 
 const topicDialog = document.querySelector('#topic-dialog');
 const topicForm = document.querySelector('#topic-form');
-document.querySelector('#add-topic').addEventListener('click', () => {
+let topicCategory = 'team-morale';
+for (const [selector, category] of [['#add-topic', 'team-morale'], ['#add-promotion', 'future-promotions']]) document.querySelector(selector).addEventListener('click', () => {
+  topicCategory = category;
   editingTopicId = null;
   topicForm.reset();
   for (const field of [topicForm.elements.title, topicForm.elements.body]) editableValue(field, '');
   topicError = '';
   document.querySelector('#topic-error').hidden = true;
-  document.querySelector('#topic-dialog-title').textContent = t('Add a team morale topic');
+  document.querySelector('#topic-dialog-title').textContent = t(category === 'future-promotions' ? 'Add a future promotion topic' : 'Add a team morale topic');
   document.querySelector('#save-topic').innerHTML = `${icon('plus')} ${t('Add topic')}`;
   topicDialog.showModal();
   topicForm.elements.title.focus();
@@ -584,12 +590,13 @@ async function openTopicEditor(id) {
   const topic = data.topics[id];
   if (!topic || topic.deleted) return;
   editingTopicId = id;
+  topicCategory = topic.category || 'team-morale';
   try {
     await Promise.all([fillEditor(topicForm.elements.title, topic.title), fillEditor(topicForm.elements.body, topic.body)]);
   } catch { notify('Translation unavailable'); return; }
   topicError = '';
   document.querySelector('#topic-error').hidden = true;
-  document.querySelector('#topic-dialog-title').textContent = t('Edit team morale topic');
+  document.querySelector('#topic-dialog-title').textContent = t(topicCategory === 'future-promotions' ? 'Edit future promotion topic' : 'Edit team morale topic');
   document.querySelector('#save-topic').textContent = t('Save changes');
   topicDialog.showModal();
   topicForm.elements.title.focus();
@@ -603,7 +610,7 @@ topicForm.addEventListener('submit', (event) => {
   const wasEditing = !!editingTopicId;
   try {
     if (wasEditing) store.updateTopic(editingTopicId, { title, body });
-    else store.addTopic({ id: crypto.randomUUID(), title, body, createdAt: Date.now() });
+    else store.addTopic({ id: crypto.randomUUID(), title, body, category: topicCategory, createdAt: Date.now() });
     topicDialog.close();
     notify(wasEditing ? 'Topic updated.' : 'Topic added to the list.');
   } catch (error) {

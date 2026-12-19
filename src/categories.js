@@ -5,6 +5,7 @@ export const CATEGORIES = [
   { id: 'problems', label: 'Current known problems', icon: 'alert' },
   { id: 'customer-service-goals', label: 'Customer Service Goals', icon: 'check' },
   { id: 'team-morale', label: 'Team Morale', icon: 'sparkles' },
+  { id: 'future-promotions', label: 'Future Promotions', icon: 'sparkles' },
 ];
 
 export function categoryFromHash(hash) {
