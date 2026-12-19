@@ -1,7 +1,47 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { v2 } = require('@google-cloud/translate');
+const { initializeApp } = require('firebase-admin/app');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { createHash } = require('node:crypto');
 
+initializeApp();
 const translator = new v2.Translate();
+
+function cacheId(target, text) {
+  return createHash('sha256').update(target).update('\0').update(text).digest('hex');
+}
+
+async function translateWithCache(texts, target, database = getFirestore(), provider = translator) {
+  const cache = database.collection('translationCache');
+  const entries = [...new Map(texts.map((text) => {
+    const id = cacheId(target, text);
+    return [id, { id, text, ref: cache.doc(id) }];
+  })).values()];
+  const snapshots = await database.getAll(...entries.map((entry) => entry.ref));
+  const translations = new Map();
+  const missing = [];
+  snapshots.forEach((snapshot, index) => {
+    const translatedText = snapshot.data()?.translatedText;
+    if (typeof translatedText === 'string' && translatedText.trim()) translations.set(entries[index].id, translatedText);
+    else missing.push(entries[index]);
+  });
+  if (missing.length) {
+    const [translated] = await provider.translate(missing.map((entry) => entry.text), { to: target, format: 'text' });
+    const results = Array.isArray(translated) ? translated : [translated];
+    if (results.length !== missing.length || results.some((value) => typeof value !== 'string' || !value.trim())) {
+      throw new Error('Unexpected translation response.');
+    }
+    const batch = database.batch();
+    missing.forEach((entry, index) => {
+      translations.set(entry.id, results[index]);
+      batch.set(entry.ref, { target, translatedText: results[index], updatedAt: FieldValue.serverTimestamp() });
+    });
+    await batch.commit();
+  }
+  return texts.map((text) => translations.get(cacheId(target, text)));
+}
+
+exports.translateWithCache = translateWithCache;
 
 exports.translateEntries = onCall({ region: 'us-central1', maxInstances: 5 }, async (request) => {
   if (!request.auth || request.auth.token.firebase?.sign_in_provider !== 'google.com') {
@@ -14,12 +54,7 @@ exports.translateEntries = onCall({ region: 'us-central1', maxInstances: 5 }, as
     throw new HttpsError('invalid-argument', 'Invalid translation request.');
   }
   try {
-    const [translated] = await translator.translate(texts, { to: target, format: 'text' });
-    const result = Array.isArray(translated) ? translated : [translated];
-    if (result.length !== texts.length || result.some((value) => typeof value !== 'string')) {
-      throw new Error('Unexpected translation response.');
-    }
-    return { translations: result };
+    return { translations: await translateWithCache(texts, target) };
   } catch (error) {
     console.error('Translation failed:', error);
     throw new HttpsError('unavailable', 'Translation is temporarily unavailable.');
