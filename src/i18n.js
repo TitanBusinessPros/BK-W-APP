@@ -1,4 +1,6 @@
 const spanish = {
+  'Translating...': 'Traduciendo...',
+  'Translation unavailable': 'Traducción no disponible',
   'Customer Service Goals': 'Objetivos de servicio al cliente',
   "Track ways to make every guest's visit better.": 'Registra ideas para mejorar la visita de cada cliente.',
   'Add goal': 'Agregar objetivo',

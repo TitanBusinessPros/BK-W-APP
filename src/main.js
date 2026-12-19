@@ -5,6 +5,7 @@ import { createStore } from './store.js';
 import { visibleProblems } from './problems.js';
 import { CATEGORIES, categoryFromHash } from './categories.js';
 import { icon, googleIcon, escape, pageTemplate } from './view.js';
+import { createContentTranslator } from './content-translation.js';
 import './style.css';
 
 let selectedDate = localDate();
@@ -37,6 +38,17 @@ let currentCategory = categoryFromHash(window.location.hash);
 
 document.querySelector('#app').innerHTML = pageTemplate(selectedDate);
 const translateTemplate = bindTranslations(document.querySelector('#app'));
+const attribution = `<a class="translation-attribution" href="https://translate.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Traducciones automáticas con Google Translate"><img src="${import.meta.env.BASE_URL}art/google-translate-attribution.png" alt="Powered by Google Translate" width="176" height="16"></a>`;
+for (const dialog of document.querySelectorAll('#delete-dialog, #problem-dialog, #goal-dialog, #solution-dialog, #task-dialog')) {
+  dialog.querySelector('.dialog-heading').insertAdjacentHTML('afterend', attribution.replace('class="translation-attribution"', 'class="translation-attribution dialog-attribution" data-translation-attribution hidden'));
+}
+document.querySelector('.page-footer').insertAdjacentHTML('beforeend', '<details id="translation-notice" hidden><summary>Sobre las traducciones</summary><p>Algunas traducciones son automáticas y usan Google Translate. Google no garantiza su exactitud, fiabilidad ni idoneidad. Revisa el texto original si necesitas confirmar un detalle.</p><a href="https://translate.google.com/" target="_blank" rel="noopener noreferrer">Google Translate</a><details><summary>Aviso legal en inglés</summary><p lang="en">THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.</p></details></details>');
+const contentTranslator = createContentTranslator(user.uid, () => {
+  renderSchedule();
+  renderProblems();
+  renderGoals();
+  if (pendingDeletion) renderDeletion();
+});
 
 function updateLanguage() {
   document.documentElement.lang = getLanguage();
@@ -44,6 +56,8 @@ function updateLanguage() {
   auth.languageCode = getLanguage();
   translateTemplate();
   document.querySelectorAll('[data-language]').forEach((button) => button.setAttribute('aria-pressed', button.dataset.language === getLanguage()));
+  document.querySelectorAll('[data-translation-attribution]').forEach((element) => { element.hidden = getLanguage() !== 'es'; });
+  document.querySelector('#translation-notice').hidden = getLanguage() !== 'es';
   renderAccount();
   renderSchedule();
   renderProblems();
@@ -108,8 +122,20 @@ document.querySelector('.category-tabs').addEventListener('keydown', (event) => 
   tabs[next].focus();
 });
 
-function taskTitle(task) { return task.custom ? task.title : t(task.title); }
-function taskDescription(task) { return task.custom ? task.description : t(task.description); }
+function taskTitle(task) { return contentTranslator.display(task.title); }
+function taskDescription(task) { return contentTranslator.display(task.description); }
+function translationAttribution() { return getLanguage() === 'es' ? attribution : ''; }
+function editableValue(field, original) {
+  field.dataset.original = original || '';
+  field.dataset.display = field.value;
+}
+function savedValue(field) {
+  return field.value === field.dataset.display ? field.dataset.original || field.value : field.value;
+}
+async function fillEditor(field, original) {
+  field.value = await contentTranslator.translate(original || '');
+  editableValue(field, original);
+}
 function hourLabel(hour) {
   const date = parseDate(selectedDate);
   date.setHours(hour, 0, 0, 0);
@@ -145,13 +171,15 @@ function renderIssueList(kind) {
   const problems = visibleProblems(isGoal ? data.goals : data.problems);
   document.querySelector(isGoal ? '#goal-count' : '#problem-count').textContent = t(isGoal ? (problems.length === 1 ? '1 customer service goal' : '{count} customer service goals') : (problems.length === 1 ? '1 current problem' : '{count} current problems'), { count: problems.length });
   document.querySelector(isGoal ? '#goals-list' : '#problems-list').innerHTML = problems.length
-    ? `<ul class="problem-list">${problems.map((problem) => {
+    ? `<ul class="problem-list">${problems.map((original) => {
+      const problem = { ...original, title: contentTranslator.display(original.title), description: contentTranslator.display(original.description), solution: contentTranslator.display(original.solution) };
       const name = problem.reportedBy === 'Device checklist' ? t(problem.reportedBy) : problem.reportedBy;
       const date = new Date(problem.reportedAt).toLocaleString(locale(), { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
       const resolved = problem.status === 'resolved';
       return `<li class="problem-row ${resolved ? 'problem-resolved' : ''}"><span class="problem-indicator">${icon(resolved ? 'check' : 'alert')}</span><div class="problem-copy"><div class="problem-title-row"><h3>${escape(problem.title)}</h3><span class="problem-status ${resolved ? 'resolved' : ''}">${t(resolved ? (isGoal ? 'Achieved' : 'Resolved') : 'Open')}</span></div>${problem.description ? `<p>${escape(problem.description)}</p>` : ''}<span class="problem-meta">${escape(t(isGoal ? 'Added by {name} · {date}' : 'Reported by {name} · {date}', { name, date }))}</span>${problem.solution ? `<div class="problem-solution"><strong>${t('Solution')}</strong><p>${escape(problem.solution)}</p><small>${escape(t('Solution updated by {name}', { name: problem.solutionBy || t('Google account') }))}</small></div>` : ''}<button class="button solution-button" data-solution="${escape(problem.id)}" data-kind="${kind}" aria-label="${escape(t(problem.solution ? 'Edit solution for {title}' : 'Add solution for {title}', { title: problem.title }))}">${icon('check')} ${t(problem.solution ? 'Edit solution' : 'Add solution')}</button><button class="button" data-edit-${kind}="${escape(problem.id)}" aria-label="${escape(t(isGoal ? 'Edit goal: {title}' : 'Edit problem: {title}', { title: problem.title }))}">${t('Edit')}</button></div><button class="icon-button delete-task" data-delete-${kind}="${escape(problem.id)}" aria-label="${escape(t(isGoal ? 'Delete goal: {title}' : 'Delete problem: {title}', { title: problem.title }))}">${icon('trash')}</button></li>`;
     }).join('')}</ul>`
     : `<div class="empty-state problem-empty">${icon(isGoal ? 'check' : 'alert')}<h3>${t(isGoal ? 'No customer service goals' : 'No known problems')}</h3><p>${t(isGoal ? 'Add a goal to improve the guest experience.' : 'Add a problem when something needs attention.')}</p></div>`;
+  if (problems.length && getLanguage() === 'es') document.querySelector(isGoal ? '#goals-list' : '#problems-list').insertAdjacentHTML('afterbegin', translationAttribution());
 }
 
 function renderProblems() { renderIssueList('problem'); }
@@ -160,7 +188,7 @@ function renderGoals() { renderIssueList('goal'); }
 function renderDeletion() {
   const kind = pendingDeletion.kind;
   document.querySelector('#delete-dialog-title').textContent = t(kind === 'goal' ? 'Delete goal?' : kind === 'problem' ? 'Delete problem?' : 'Delete task?');
-  document.querySelector('#delete-task-name').textContent = kind === 'task' ? taskTitle(pendingDeletion.item) : pendingDeletion.item.title;
+  document.querySelector('#delete-task-name').textContent = contentTranslator.display(pendingDeletion.item.title);
   document.querySelector('#delete-description').textContent = t(kind === 'goal' ? 'Enter the security code to remove this goal. The code is required every time.' : kind === 'problem' ? 'Enter the security code to remove this problem from the list. The code is required every time.' : 'Enter the security code to remove this task from the schedule. The code is required every time.');
   document.querySelector('#confirm-delete').innerHTML = `${icon('trash')} ${t(kind === 'goal' ? 'Delete goal' : kind === 'problem' ? 'Delete problem' : 'Delete task')}`;
 }
@@ -211,6 +239,7 @@ function renderSchedule() {
       return `<div class="task-row ${completed ? 'is-complete' : ''} ${!dueToday ? 'not-due' : ''}"><label class="task-check"><input id="task-${escape(task.id)}" type="checkbox" data-task="${escape(task.id)}" ${completed ? 'checked' : ''} ${!dueToday ? 'disabled' : ''} aria-label="${escape(title)}"><span>${icon('check')}</span></label><div class="task-copy"><label for="task-${escape(task.id)}" class="task-title">${escape(title)}</label><p>${escape(taskDescription(task))}</p>${task.frequency === 'hourly' ? `<span class="hourly-note">${icon('clock')} ${t('Every hour · {hour}', { hour: hourLabel(selectedHour) })}</span>` : ''}${completed ? `<span class="completion-note">${icon('check')} ${escape(completedText)}</span>` : ''}${!dueToday ? `<span class="scheduled-note">${t('Scheduled for {day}', { day: t(WEEKDAYS[task.weekday]) })}</span>` : ''}</div><span class="task-duration">${icon('clock')} ${task.minutes} min</span><button class="button" data-edit-task="${escape(task.id)}" aria-label="${escape(t('Edit task: {title}', { title }))}">${t('Edit')}</button><button class="icon-button delete-task" data-delete="${escape(task.id)}" aria-label="${escape(t('Delete {title}', { title }))}">${icon('trash')}</button></div>`;
     }).join('')}</section>`;
   }).join('') || `<div class="empty-state">${icon(selectedStatus === 'done' ? 'check' : 'sparkles')}<h3>${t(selectedStatus === 'done' ? 'A fresh start awaits' : 'All clear here')}</h3><p>${t(search ? 'No tasks match your search. Try another word.' : selectedStatus === 'done' ? 'Completed tasks will appear here as you go.' : 'There are no tasks in this view. Choose another phase or add a routine.')}</p></div>`;
+  if (filtered.length && getLanguage() === 'es') tasksContainer.insertAdjacentHTML('afterbegin', translationAttribution());
 }
 
 const store = createStore({
@@ -334,17 +363,19 @@ document.querySelector('#goals-list').addEventListener('click', (event) => {
 
 const solutionDialog = document.querySelector('#solution-dialog');
 const solutionForm = document.querySelector('#solution-form');
-function openSolution(kind, id) {
+async function openSolution(kind, id) {
   const problem = (kind === 'goal' ? data.goals : data.problems)[id];
   if (!problem || problem.deleted) return;
   solutionKind = kind;
   solutionProblemId = id;
   solutionError = '';
   document.querySelector('#solution-error').hidden = true;
-  document.querySelector('#solution-target').textContent = problem.title;
+  try {
+    document.querySelector('#solution-target').textContent = await contentTranslator.translate(problem.title);
+    await fillEditor(solutionForm.elements.solution, problem.solution);
+  } catch { notify('Translation unavailable'); return; }
   document.querySelector('#solution-dialog-title').textContent = t(kind === 'goal' ? 'Solution for this goal' : 'Solution for this problem');
   document.querySelector('#solution-resolved-label').textContent = t(kind === 'goal' ? 'Mark this goal as achieved' : 'Mark this problem as resolved');
-  solutionForm.elements.solution.value = problem.solution || '';
   solutionForm.elements.resolved.checked = problem.status === 'resolved';
   solutionDialog.showModal();
   solutionForm.elements.solution.focus();
@@ -355,7 +386,7 @@ solutionForm.addEventListener('submit', (event) => {
   event.preventDefault();
   if (!solutionProblemId) return;
   try {
-    (solutionKind === 'goal' ? store.saveGoalSolution : store.saveSolution)(solutionProblemId, solutionForm.elements.solution.value, solutionForm.elements.resolved.checked, user.displayName || user.email || t('Google account'));
+    (solutionKind === 'goal' ? store.saveGoalSolution : store.saveSolution)(solutionProblemId, savedValue(solutionForm.elements.solution), solutionForm.elements.resolved.checked, user.displayName || user.email || t('Google account'));
     solutionDialog.close();
     notify('Solution saved.');
   } catch (error) {
@@ -407,6 +438,7 @@ const problemForm = document.querySelector('#problem-form');
 document.querySelector('#add-problem').addEventListener('click', () => {
   editingProblemId = null;
   problemForm.reset();
+  for (const field of [problemForm.elements.title, problemForm.elements.description]) editableValue(field, '');
   document.querySelector('#problem-dialog-title').textContent = t('Add a restaurant problem');
   document.querySelector('#save-problem').innerHTML = `${icon('plus')} ${t('Add to problems')}`;
   problemError = '';
@@ -414,12 +446,13 @@ document.querySelector('#add-problem').addEventListener('click', () => {
   problemDialog.showModal();
   problemForm.elements.title.focus();
 });
-function openProblemEditor(id) {
+async function openProblemEditor(id) {
   const problem = data.problems[id];
   if (!problem || problem.deleted) return;
   editingProblemId = id;
-  problemForm.elements.title.value = problem.title;
-  problemForm.elements.description.value = problem.description;
+  try {
+    await Promise.all([fillEditor(problemForm.elements.title, problem.title), fillEditor(problemForm.elements.description, problem.description)]);
+  } catch { notify('Translation unavailable'); return; }
   document.querySelector('#problem-dialog-title').textContent = t('Edit problem');
   document.querySelector('#save-problem').textContent = t('Save changes');
   problemError = '';
@@ -433,7 +466,7 @@ problemForm.addEventListener('submit', (event) => {
   event.preventDefault();
   const fields = new FormData(problemForm);
   const problem = {
-    id: crypto.randomUUID(), title: fields.get('title').trim(), description: fields.get('description').trim(),
+    id: crypto.randomUUID(), title: savedValue(problemForm.elements.title).trim(), description: savedValue(problemForm.elements.description).trim(),
     reportedAt: Date.now(), reportedBy: (user?.displayName || user?.email || 'Device checklist').slice(0, 100),
   };
   try {
@@ -454,6 +487,7 @@ const goalForm = document.querySelector('#goal-form');
 document.querySelector('#add-goal').addEventListener('click', () => {
   editingGoalId = null;
   goalForm.reset();
+  for (const field of [goalForm.elements.title, goalForm.elements.description]) editableValue(field, '');
   goalError = '';
   document.querySelector('#goal-error').hidden = true;
   document.querySelector('#goal-dialog-title').textContent = t('Add a customer service goal');
@@ -461,12 +495,13 @@ document.querySelector('#add-goal').addEventListener('click', () => {
   goalDialog.showModal();
   goalForm.elements.title.focus();
 });
-function openGoalEditor(id) {
+async function openGoalEditor(id) {
   const goal = data.goals[id];
   if (!goal || goal.deleted) return;
   editingGoalId = id;
-  goalForm.elements.title.value = goal.title;
-  goalForm.elements.description.value = goal.description;
+  try {
+    await Promise.all([fillEditor(goalForm.elements.title, goal.title), fillEditor(goalForm.elements.description, goal.description)]);
+  } catch { notify('Translation unavailable'); return; }
   goalError = '';
   document.querySelector('#goal-error').hidden = true;
   document.querySelector('#goal-dialog-title').textContent = t('Edit customer service goal');
@@ -478,8 +513,8 @@ for (const id of ['close-goal', 'cancel-goal']) document.querySelector(`#${id}`)
 goalDialog.addEventListener('close', () => { editingGoalId = null; goalForm.reset(); });
 goalForm.addEventListener('submit', (event) => {
   event.preventDefault();
-  const title = goalForm.elements.title.value.trim();
-  const description = goalForm.elements.description.value.trim();
+  const title = savedValue(goalForm.elements.title).trim();
+  const description = savedValue(goalForm.elements.description).trim();
   const wasEditing = !!editingGoalId;
   try {
     if (wasEditing) store.updateGoal(editingGoalId, { title, description });
@@ -501,6 +536,7 @@ function updateStartsNote() {
 document.querySelector('#add-task').addEventListener('click', () => {
   editingTaskId = null;
   form.reset();
+  for (const field of [form.elements.title, form.elements.description]) editableValue(field, '');
   document.querySelector('#task-dialog-title').textContent = t('A new little routine');
   document.querySelector('#save-task').innerHTML = `${icon('plus')} ${t('Add to schedule')}`;
   form.elements.phase.value = selectedPhase === 'all' ? 'opening' : selectedPhase;
@@ -514,12 +550,13 @@ document.querySelector('#add-task').addEventListener('click', () => {
   dialog.showModal();
   form.elements.title.focus();
 });
-function openTaskEditor(id) {
+async function openTaskEditor(id) {
   const task = allTasks().find((item) => item.id === id);
   if (!task) return;
   editingTaskId = id;
-  form.elements.title.value = taskTitle(task);
-  form.elements.description.value = taskDescription(task);
+  try {
+    await Promise.all([fillEditor(form.elements.title, task.title), fillEditor(form.elements.description, task.description)]);
+  } catch { notify('Translation unavailable'); return; }
   form.elements.phase.value = task.phase;
   form.elements.minutes.value = task.minutes;
   form.elements.frequency.value = task.frequency;
@@ -548,7 +585,7 @@ dialog.addEventListener('close', () => { editingTaskId = null; });
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   const fields = new FormData(form);
-  const task = { id: crypto.randomUUID(), title: fields.get('title').trim(), description: fields.get('description').trim(), phase: fields.get('phase'), minutes: Number(fields.get('minutes')), frequency: fields.get('frequency'), weekday: Number(fields.get('weekday')), startsOn: selectedDate, custom: true };
+  const task = { id: crypto.randomUUID(), title: savedValue(form.elements.title).trim(), description: savedValue(form.elements.description).trim(), phase: fields.get('phase'), minutes: Number(fields.get('minutes')), frequency: fields.get('frequency'), weekday: Number(fields.get('weekday')), startsOn: selectedDate, custom: true };
   try {
     const wasEditing = !!editingTaskId;
     if (wasEditing) store.updateTask(editingTaskId, { title: task.title, description: task.description, phase: task.phase, minutes: task.minutes, frequency: task.frequency, weekday: task.weekday });
@@ -567,7 +604,7 @@ form.addEventListener('submit', (event) => {
 });
 document.querySelector('#notification button').addEventListener('click', () => { document.querySelector('#notification').hidden = true; });
 document.querySelector('#sync-retry').addEventListener('click', () => store.retry());
-window.addEventListener('online', () => { if (user) store.retry(); });
+window.addEventListener('online', () => { if (user) store.retry(); contentTranslator.retry(); });
 window.addEventListener('offline', () => { syncState = 'local'; syncMessage = 'Offline · changes saved on this device'; renderStatus(); });
 window.addEventListener('pageshow', refreshDay);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay(); });
@@ -590,6 +627,7 @@ function refreshDay() {
 
 document.querySelectorAll('[data-language]').forEach((button) => button.addEventListener('click', () => {
   setLanguage(button.dataset.language);
+  if (getLanguage() === 'es') contentTranslator.retry();
   updateLanguage();
 }));
 updateLanguage();
