@@ -67,6 +67,7 @@ export function progress(tasks, completions, hour = new Date().getHours()) {
 export function validateTask(task) {
   return typeof task.title === 'string' && task.title.trim().length > 0 && task.title.length <= 100
     && typeof task.description === 'string' && task.description.length <= 300
+    && (task.area === undefined || ['dining-room', 'back-of-house'].includes(task.area))
     && PHASES.some((phase) => phase.id === task.phase)
     && ['hourly', 'daily', 'weekly'].includes(task.frequency)
     && Number.isInteger(task.weekday) && task.weekday >= 0 && task.weekday <= 6

@@ -35,6 +35,7 @@ let editingProblemId = null;
 let editingGoalId = null;
 let goalError = '';
 let currentCategory = categoryFromHash(window.location.hash);
+let scheduleArea = currentCategory.id === 'back-of-house' ? 'back-of-house' : 'dining-room';
 
 document.querySelector('#app').innerHTML = pageTemplate(selectedDate);
 const translateTemplate = bindTranslations(document.querySelector('#app'));
@@ -55,6 +56,7 @@ function updateLanguage() {
   document.title = `${t('Dining room')} · BK-W-APP`;
   auth.languageCode = getLanguage();
   translateTemplate();
+  document.querySelector('#task-dialog .eyebrow').textContent = t(scheduleArea === 'back-of-house' ? 'BACK OF HOUSE' : 'DINING ROOM');
   document.querySelectorAll('[data-language]').forEach((button) => button.setAttribute('aria-pressed', button.dataset.language === getLanguage()));
   document.querySelectorAll('[data-translation-attribution]').forEach((element) => { element.hidden = getLanguage() !== 'es'; });
   document.querySelector('#translation-notice').hidden = getLanguage() !== 'es';
@@ -90,6 +92,11 @@ function renderCategory() {
     else link.removeAttribute('aria-current');
   });
   document.querySelector('#current-category').textContent = t(currentCategory.label);
+  if (['dining-room', 'back-of-house'].includes(currentCategory.id)) {
+    scheduleArea = currentCategory.id;
+    document.querySelector(`#${scheduleArea}-schedule-host`).appendChild(document.querySelector('#shared-schedule'));
+    renderSchedule();
+  }
   document.title = `${t(currentCategory.label)} · BK-W-APP`;
 }
 
@@ -165,7 +172,7 @@ function renderStatus() {
 }
 
 function allTasks() {
-  return visibleTasks(data.tasks);
+  return visibleTasks(data.tasks).filter((task) => (task.area || 'dining-room') === scheduleArea);
 }
 
 function renderIssueList(kind) {
@@ -423,7 +430,7 @@ deleteForm.addEventListener('submit', async (event) => {
     else if (kind === 'problem') await store.removeProblem(item.id, deleteForm.elements.code.value);
     else await store.removeTask(item.id, deleteForm.elements.code.value);
     deleteDialog.close();
-    document.querySelector(kind === 'goal' ? '#add-goal' : kind === 'problem' ? '#add-problem' : '#add-task').focus({ preventScroll: true });
+    document.querySelector(kind === 'goal' ? '#add-goal' : kind === 'problem' ? '#add-problem' : scheduleArea === 'back-of-house' ? '#add-boh-task' : '#add-task').focus({ preventScroll: true });
     notify(kind === 'goal' ? 'Goal removed from the list.' : kind === 'problem' ? 'Problem removed from the list.' : 'Task removed from your schedule.');
   } catch (error) {
     deletionError = error.message;
@@ -535,9 +542,10 @@ const form = document.querySelector('#task-form');
 function updateStartsNote() {
   document.querySelector('#starts-note').textContent = t('This routine starts on {date}.', { date: parseDate(selectedDate).toLocaleDateString(locale(), { month: 'short', day: 'numeric', year: 'numeric' }) });
 }
-document.querySelector('#add-task').addEventListener('click', () => {
+function openTaskForm() {
   editingTaskId = null;
   form.reset();
+  document.querySelector('#task-dialog .eyebrow').textContent = t(scheduleArea === 'back-of-house' ? 'BACK OF HOUSE' : 'DINING ROOM');
   for (const field of [form.elements.title, form.elements.description]) editableValue(field, '');
   document.querySelector('#task-dialog-title').textContent = t('A new little routine');
   document.querySelector('#save-task').innerHTML = `${icon('plus')} ${t('Add to schedule')}`;
@@ -551,11 +559,13 @@ document.querySelector('#add-task').addEventListener('click', () => {
   taskError = '';
   dialog.showModal();
   form.elements.title.focus();
-});
+}
+for (const id of ['add-task', 'add-boh-task']) document.querySelector(`#${id}`).addEventListener('click', openTaskForm);
 async function openTaskEditor(id) {
   const task = allTasks().find((item) => item.id === id);
   if (!task) return;
   editingTaskId = id;
+  document.querySelector('#task-dialog .eyebrow').textContent = t(scheduleArea === 'back-of-house' ? 'BACK OF HOUSE' : 'DINING ROOM');
   try {
     await Promise.all([fillEditor(form.elements.title, task.title), fillEditor(form.elements.description, task.description)]);
   } catch { notify('Translation unavailable'); return; }
@@ -587,7 +597,7 @@ dialog.addEventListener('close', () => { editingTaskId = null; });
 form.addEventListener('submit', (event) => {
   event.preventDefault();
   const fields = new FormData(form);
-  const task = { id: crypto.randomUUID(), title: savedValue(form.elements.title).trim(), description: savedValue(form.elements.description).trim(), phase: fields.get('phase'), minutes: Number(fields.get('minutes')), frequency: fields.get('frequency'), weekday: Number(fields.get('weekday')), startsOn: selectedDate, custom: true };
+  const task = { id: crypto.randomUUID(), title: savedValue(form.elements.title).trim(), description: savedValue(form.elements.description).trim(), phase: fields.get('phase'), minutes: Number(fields.get('minutes')), frequency: fields.get('frequency'), weekday: Number(fields.get('weekday')), startsOn: selectedDate, area: scheduleArea, custom: true };
   try {
     const wasEditing = !!editingTaskId;
     if (wasEditing) store.updateTask(editingTaskId, { title: task.title, description: task.description, phase: task.phase, minutes: task.minutes, frequency: task.frequency, weekday: task.weekday });
