@@ -157,7 +157,9 @@ function renderAccount() {
 
 function renderStatus() {
   for (const selector of ['#save-status', '#problem-save-status', '#goal-save-status']) {
-    document.querySelector(selector).innerHTML = `<span class="connection-dot ${syncState === 'synced' ? 'connected' : ''}"></span><span>${escape(t(syncMessage))}</span>`;
+    document.querySelector(selector).innerHTML = syncState === 'local'
+      ? ''
+      : `<span class="connection-dot ${syncState === 'synced' ? 'connected' : ''}"></span><span>${escape(t(syncMessage))}</span>`;
   }
   document.querySelector('#sync-retry').hidden = !user || syncState === 'synced' || syncState === 'syncing';
 }
