@@ -3,11 +3,12 @@ import { app, useEmulators } from './firebase.js';
 import { validateTask, visibleTasks } from './schedule.js';
 import { verifyDeletionCode } from './deletion.js';
 import { validateProblem, visibleProblems } from './problems.js';
+import { validateTopic, visibleTopics } from './topics.js';
 
 const db = getFirestore(app);
 if (useEmulators) connectFirestoreEmulator(db, '127.0.0.1', 8080);
-const fresh = () => ({ tasks: {}, problems: {}, goals: {}, completions: {}, pending: {} });
-const SYNC_COLLECTIONS = 4;
+const fresh = () => ({ tasks: {}, problems: {}, goals: {}, topics: {}, completions: {}, pending: {} });
+const SYNC_COLLECTIONS = 5;
 
 // Each Google account has an isolated cache. The device checklist stays separate.
 export function createStore({ storage, onChange, onStatus }) {
@@ -74,6 +75,7 @@ export function createStore({ storage, onChange, onStatus }) {
       { name: 'tasks', path: `users/${uid}/cleaningTasks`, apply: (items) => { state.tasks = items; } },
       { name: 'problems', path: `users/${uid}/problems`, apply: (items) => { state.problems = items; } },
       { name: 'goals', path: `users/${uid}/goals`, apply: (items) => { state.goals = items; } },
+      { name: 'topics', path: `users/${uid}/moraleTopics`, apply: (items) => { state.topics = items; } },
       { name: `days/${selectedDate}/completions`, path: `users/${uid}/days/${selectedDate}/completions`, apply: (items) => { state.completions[selectedDate] = items; } },
     ];
     for (const { name, path, apply } of paths) {
@@ -102,7 +104,7 @@ export function createStore({ storage, onChange, onStatus }) {
   }
 
   function remotePath(path) {
-    return `users/${uid}/${path.startsWith('tasks/') ? path.replace('tasks/', 'cleaningTasks/') : path}`;
+    return `users/${uid}/${path.startsWith('tasks/') ? path.replace('tasks/', 'cleaningTasks/') : path.startsWith('topics/') ? path.replace('topics/', 'moraleTopics/') : path}`;
   }
 
   async function flush() {
@@ -162,6 +164,7 @@ export function createStore({ storage, onChange, onStatus }) {
       // Existing checklists from earlier versions have no problems collection yet.
       if (!state.problems || typeof state.problems !== 'object' || Array.isArray(state.problems)) state.problems = {};
       if (!state.goals || typeof state.goals !== 'object' || Array.isArray(state.goals)) state.goals = {};
+      if (!state.topics || typeof state.topics !== 'object' || Array.isArray(state.topics)) state.topics = {};
       persist();
       emit();
       subscribe();
@@ -230,6 +233,28 @@ export function createStore({ storage, onChange, onStatus }) {
       const record = { id, deleted: true };
       state.goals[id] = record;
       queue(`goals/${id}`, record);
+    },
+    addTopic(topic) {
+      if (!validateTopic(topic)) throw new Error('Please check the topic details.');
+      state.topics[topic.id] = topic;
+      queue(`topics/${topic.id}`, topic);
+    },
+    updateTopic(id, changes) {
+      const topic = state.topics[id];
+      if (!topic || topic.deleted) throw new Error('This topic is no longer available.');
+      const record = { ...topic, ...changes, id };
+      if (!validateTopic(record)) throw new Error('Please check the topic details.');
+      state.topics[id] = record;
+      queue(`topics/${id}`, record);
+    },
+    async removeTopic(id, code) {
+      const ownGeneration = generation;
+      if (!await verifyDeletionCode(code)) throw new Error('Incorrect security code. Try again.');
+      if (generation !== ownGeneration) throw new Error('Deletion cancelled because the account changed.');
+      if (!visibleTopics(state.topics).some((topic) => topic.id === id)) throw new Error('This topic is no longer available.');
+      const record = { id, deleted: true };
+      state.topics[id] = record;
+      queue(`topics/${id}`, record);
     },
     async removeProblem(id, code) {
       const ownGeneration = generation;

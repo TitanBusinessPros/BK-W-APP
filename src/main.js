@@ -3,6 +3,7 @@ import { PHASES, WEEKDAYS, localDate, parseDate, moveDate, isDue, progress, comp
 import { t, getLanguage, setLanguage, locale, bindTranslations } from './i18n.js';
 import { createStore } from './store.js';
 import { visibleProblems } from './problems.js';
+import { visibleTopics } from './topics.js';
 import { CATEGORIES, categoryFromHash } from './categories.js';
 import { icon, googleIcon, escape, pageTemplate } from './view.js';
 import { createContentTranslator } from './content-translation.js';
@@ -16,7 +17,7 @@ let user = auth.currentUser;
 if (!user) throw new Error('Google sign-in required.');
 let accountReady = true;
 let authBusy = false;
-let data = { tasks: {}, problems: {}, goals: {}, completions: {} };
+let data = { tasks: {}, problems: {}, goals: {}, topics: {}, completions: {} };
 let syncState = 'local';
 let syncMessage = 'Saved on this device';
 let lastDay = localDate();
@@ -34,13 +35,15 @@ let editingTaskId = null;
 let editingProblemId = null;
 let editingGoalId = null;
 let goalError = '';
+let topicError = '';
+let editingTopicId = null;
 let currentCategory = categoryFromHash(window.location.hash);
 let scheduleArea = currentCategory.id === 'back-of-house' ? 'back-of-house' : 'dining-room';
 
 document.querySelector('#app').innerHTML = pageTemplate(selectedDate);
 const translateTemplate = bindTranslations(document.querySelector('#app'));
 const attribution = `<a class="translation-attribution" href="https://translate.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Traducciones automáticas con Google Translate"><img src="${import.meta.env.BASE_URL}art/google-translate-attribution.png" alt="Powered by Google Translate" width="176" height="16"></a>`;
-for (const dialog of document.querySelectorAll('#delete-dialog, #problem-dialog, #goal-dialog, #solution-dialog, #task-dialog')) {
+for (const dialog of document.querySelectorAll('#delete-dialog, #problem-dialog, #goal-dialog, #topic-dialog, #solution-dialog, #task-dialog')) {
   dialog.querySelector('.dialog-heading').insertAdjacentHTML('afterend', attribution.replace('class="translation-attribution"', 'class="translation-attribution dialog-attribution" data-translation-attribution hidden'));
 }
 document.querySelector('.page-footer').insertAdjacentHTML('beforeend', '<details id="translation-notice" hidden><summary>Sobre las traducciones</summary><p>Algunas traducciones son automáticas y usan Google Translate. Google no garantiza su exactitud, fiabilidad ni idoneidad. Revisa el texto original si necesitas confirmar un detalle.</p><a href="https://translate.google.com/" target="_blank" rel="noopener noreferrer">Google Translate</a><details><summary>Aviso legal en inglés</summary><p lang="en">THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.</p></details></details>');
@@ -48,6 +51,7 @@ const contentTranslator = createContentTranslator(user.uid, () => {
   renderSchedule();
   renderProblems();
   renderGoals();
+  renderTopics();
   if (pendingDeletion) renderDeletion();
 });
 
@@ -64,6 +68,7 @@ function updateLanguage() {
   renderSchedule();
   renderProblems();
   renderGoals();
+  renderTopics();
   renderStatus();
   if (notificationMessage) document.querySelector('#notification > span').textContent = t(notificationMessage);
   if (deletionError) document.querySelector('#delete-error').textContent = t(deletionError);
@@ -71,6 +76,7 @@ function updateLanguage() {
   if (problemError) document.querySelector('#problem-error').textContent = t(problemError);
   if (solutionError) document.querySelector('#solution-error').textContent = t(solutionError);
   if (goalError) document.querySelector('#goal-error').textContent = t(goalError);
+  if (topicError) document.querySelector('#topic-error').textContent = t(topicError);
   if (pendingDeletion) renderDeletion();
   updateStartsNote();
   renderCategory();
@@ -194,12 +200,26 @@ function renderIssueList(kind) {
 function renderProblems() { renderIssueList('problem'); }
 function renderGoals() { renderIssueList('goal'); }
 
+function renderTopics() {
+  const topics = visibleTopics(data.topics);
+  document.querySelector('#topic-count').textContent = t(topics.length === 1 ? '1 team morale topic' : '{count} team morale topics', { count: topics.length });
+  const list = document.querySelector('#topics-list');
+  list.innerHTML = topics.length
+    ? `<ul class="problem-list">${topics.map((topic) => {
+      const title = contentTranslator.display(topic.title);
+      const body = contentTranslator.display(topic.body);
+      return `<li class="problem-row"><span class="problem-indicator">${icon('sparkles')}</span><div class="problem-copy"><h3>${escape(title)}</h3>${body ? `<p class="topic-body">${escape(body)}</p>` : ''}<button class="button" data-edit-topic="${escape(topic.id)}" aria-label="${escape(t('Edit topic: {title}', { title }))}">${t('Edit')}</button></div><button class="icon-button delete-task" data-delete-topic="${escape(topic.id)}" aria-label="${escape(t('Delete topic: {title}', { title }))}">${icon('trash')}</button></li>`;
+    }).join('')}</ul>`
+    : `<div class="empty-state problem-empty">${icon('sparkles')}<h3>${t('No team morale topics yet')}</h3><p>${t('Add a topic to start the conversation.')}</p></div>`;
+  if (topics.length && getLanguage() === 'es') list.insertAdjacentHTML('afterbegin', translationAttribution());
+}
+
 function renderDeletion() {
   const kind = pendingDeletion.kind;
-  document.querySelector('#delete-dialog-title').textContent = t(kind === 'goal' ? 'Delete goal?' : kind === 'problem' ? 'Delete problem?' : 'Delete task?');
+  document.querySelector('#delete-dialog-title').textContent = t(kind === 'topic' ? 'Delete topic?' : kind === 'goal' ? 'Delete goal?' : kind === 'problem' ? 'Delete problem?' : 'Delete task?');
   document.querySelector('#delete-task-name').textContent = contentTranslator.display(pendingDeletion.item.title);
-  document.querySelector('#delete-description').textContent = t(kind === 'goal' ? 'Enter the security code to remove this goal. The code is required every time.' : kind === 'problem' ? 'Enter the security code to remove this problem from the list. The code is required every time.' : 'Enter the security code to remove this task from the schedule. The code is required every time.');
-  document.querySelector('#confirm-delete').innerHTML = `${icon('trash')} ${t(kind === 'goal' ? 'Delete goal' : kind === 'problem' ? 'Delete problem' : 'Delete task')}`;
+  document.querySelector('#delete-description').textContent = t(kind === 'topic' ? 'Enter the security code to remove this topic. The code is required every time.' : kind === 'goal' ? 'Enter the security code to remove this goal. The code is required every time.' : kind === 'problem' ? 'Enter the security code to remove this problem from the list. The code is required every time.' : 'Enter the security code to remove this task from the schedule. The code is required every time.');
+  document.querySelector('#confirm-delete').innerHTML = `${icon('trash')} ${t(kind === 'topic' ? 'Delete topic' : kind === 'goal' ? 'Delete goal' : kind === 'problem' ? 'Delete problem' : 'Delete task')}`;
 }
 
 function renderSchedule() {
@@ -252,7 +272,7 @@ function renderSchedule() {
 }
 
 const store = createStore({
-  onChange(state) { data = state; renderSchedule(); renderProblems(); renderGoals(); },
+  onChange(state) { data = state; renderSchedule(); renderProblems(); renderGoals(); renderTopics(); },
   onStatus(state, message) { syncState = state; syncMessage = message; renderStatus(); },
 });
 store.setAccount(user, selectedDate);
@@ -261,7 +281,7 @@ renderAccount();
 watchAccount((account) => {
   const changed = user?.uid !== account?.uid;
   if (changed) {
-    for (const id of ['delete-dialog', 'problem-dialog', 'goal-dialog', 'task-dialog', 'solution-dialog']) document.querySelector(`#${id}`).close();
+    for (const id of ['delete-dialog', 'problem-dialog', 'goal-dialog', 'topic-dialog', 'task-dialog', 'solution-dialog']) document.querySelector(`#${id}`).close();
   }
   user = account;
   accountReady = true;
@@ -370,6 +390,15 @@ document.querySelector('#goals-list').addEventListener('click', (event) => {
   if (goal) openDeletion('goal', goal);
 });
 
+document.querySelector('#topics-list').addEventListener('click', (event) => {
+  const editButton = event.target.closest('[data-edit-topic]');
+  if (editButton) { openTopicEditor(editButton.dataset.editTopic); return; }
+  const deleteButton = event.target.closest('[data-delete-topic]');
+  if (!deleteButton) return;
+  const topic = visibleTopics(data.topics).find((item) => item.id === deleteButton.dataset.deleteTopic);
+  if (topic) openDeletion('topic', topic);
+});
+
 const solutionDialog = document.querySelector('#solution-dialog');
 const solutionForm = document.querySelector('#solution-form');
 async function openSolution(kind, id) {
@@ -426,12 +455,13 @@ deleteForm.addEventListener('submit', async (event) => {
   document.querySelector('#confirm-delete').disabled = true;
   try {
     const { kind, item } = pendingDeletion;
-    if (kind === 'goal') await store.removeGoal(item.id, deleteForm.elements.code.value);
+    if (kind === 'topic') await store.removeTopic(item.id, deleteForm.elements.code.value);
+    else if (kind === 'goal') await store.removeGoal(item.id, deleteForm.elements.code.value);
     else if (kind === 'problem') await store.removeProblem(item.id, deleteForm.elements.code.value);
     else await store.removeTask(item.id, deleteForm.elements.code.value);
     deleteDialog.close();
-    document.querySelector(kind === 'goal' ? '#add-goal' : kind === 'problem' ? '#add-problem' : scheduleArea === 'back-of-house' ? '#add-boh-task' : '#add-task').focus({ preventScroll: true });
-    notify(kind === 'goal' ? 'Goal removed from the list.' : kind === 'problem' ? 'Problem removed from the list.' : 'Task removed from your schedule.');
+    document.querySelector(kind === 'topic' ? '#add-topic' : kind === 'goal' ? '#add-goal' : kind === 'problem' ? '#add-problem' : scheduleArea === 'back-of-house' ? '#add-boh-task' : '#add-task').focus({ preventScroll: true });
+    notify(kind === 'topic' ? 'Topic removed from the list.' : kind === 'goal' ? 'Goal removed from the list.' : kind === 'problem' ? 'Problem removed from the list.' : 'Task removed from your schedule.');
   } catch (error) {
     deletionError = error.message;
     document.querySelector('#delete-error').textContent = t(deletionError);
@@ -534,6 +564,52 @@ goalForm.addEventListener('submit', (event) => {
     goalError = error.message;
     document.querySelector('#goal-error').textContent = t(goalError);
     document.querySelector('#goal-error').hidden = false;
+  }
+});
+
+const topicDialog = document.querySelector('#topic-dialog');
+const topicForm = document.querySelector('#topic-form');
+document.querySelector('#add-topic').addEventListener('click', () => {
+  editingTopicId = null;
+  topicForm.reset();
+  for (const field of [topicForm.elements.title, topicForm.elements.body]) editableValue(field, '');
+  topicError = '';
+  document.querySelector('#topic-error').hidden = true;
+  document.querySelector('#topic-dialog-title').textContent = t('Add a team morale topic');
+  document.querySelector('#save-topic').innerHTML = `${icon('plus')} ${t('Add topic')}`;
+  topicDialog.showModal();
+  topicForm.elements.title.focus();
+});
+async function openTopicEditor(id) {
+  const topic = data.topics[id];
+  if (!topic || topic.deleted) return;
+  editingTopicId = id;
+  try {
+    await Promise.all([fillEditor(topicForm.elements.title, topic.title), fillEditor(topicForm.elements.body, topic.body)]);
+  } catch { notify('Translation unavailable'); return; }
+  topicError = '';
+  document.querySelector('#topic-error').hidden = true;
+  document.querySelector('#topic-dialog-title').textContent = t('Edit team morale topic');
+  document.querySelector('#save-topic').textContent = t('Save changes');
+  topicDialog.showModal();
+  topicForm.elements.title.focus();
+}
+for (const id of ['close-topic', 'cancel-topic']) document.querySelector(`#${id}`).addEventListener('click', () => topicDialog.close());
+topicDialog.addEventListener('close', () => { editingTopicId = null; topicForm.reset(); });
+topicForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const title = savedValue(topicForm.elements.title).trim();
+  const body = savedValue(topicForm.elements.body).trim();
+  const wasEditing = !!editingTopicId;
+  try {
+    if (wasEditing) store.updateTopic(editingTopicId, { title, body });
+    else store.addTopic({ id: crypto.randomUUID(), title, body, createdAt: Date.now() });
+    topicDialog.close();
+    notify(wasEditing ? 'Topic updated.' : 'Topic added to the list.');
+  } catch (error) {
+    topicError = error.message;
+    document.querySelector('#topic-error').textContent = t(topicError);
+    document.querySelector('#topic-error').hidden = false;
   }
 });
 

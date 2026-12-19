@@ -49,7 +49,7 @@ exports.translateEntries = onCall({ region: 'us-central1', maxInstances: 5 }, as
   }
   const { texts, target } = request.data || {};
   if (!['es', 'en'].includes(target) || !Array.isArray(texts) || texts.length < 1 || texts.length > 30
-    || texts.some((value) => typeof value !== 'string' || !value.trim() || value.length > 1000)
+    || texts.some((value) => typeof value !== 'string' || !value.trim() || value.length > 3000)
     || texts.reduce((total, value) => total + value.length, 0) > 3000) {
     throw new HttpsError('invalid-argument', 'Invalid translation request.');
   }
