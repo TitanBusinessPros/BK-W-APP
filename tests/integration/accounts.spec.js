@@ -1,4 +1,4 @@
-﻿import { test, expect } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 
 async function signIn(page, email, name='Test Cleaner') {
   const popupPromise=page.waitForEvent('popup');
@@ -54,7 +54,7 @@ test('Google and password entry, cross-device solution sync, sign-out, and accou
    await expect(page.locator('.problem-solution')).toContainText('Order a new latch.');
    await expect(page.locator('.problem-status')).toHaveText('Open');
    await second.getByRole('button',{name:'Delete problem: Loose handle',exact:true}).click();
-   await second.getByLabel('Security code',{exact:true}).fill('#Br549');
+   await second.getByLabel('Security code',{exact:true}).fill('2442');
    await second.getByRole('button',{name:'Delete problem',exact:true}).click();
    await expect(page.getByRole('heading',{name:'Loose handle',exact:true})).toHaveCount(0);
  }finally{await secondContext.close();}

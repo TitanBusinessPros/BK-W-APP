@@ -17,7 +17,7 @@ test('future promotions topics can be added, edited, and deleted separately', as
   await page.reload();
   await expect(page.locator('#promotions-list').getByRole('heading', { name: 'Winter meal offer' })).toBeVisible();
   await page.locator('#promotions-list').getByRole('button', { name: 'Delete topic: Winter meal offer' }).click();
-  await page.getByLabel('Security code').fill('#Br549');
+  await page.getByLabel('Security code').fill('2442');
   await page.getByRole('button', { name: 'Delete topic', exact: true }).click();
   await expect(page.locator('#promotions-list').getByRole('heading', { name: 'No future promotion topics yet' })).toBeVisible();
   await page.getByRole('button', { name: 'Español', exact: true }).click();

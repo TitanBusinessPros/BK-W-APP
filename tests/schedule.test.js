@@ -61,9 +61,9 @@ test('edited starter routines replace their defaults without appearing twice', (
   assert.equal(tasks.find((task) => task.id === edited.id)?.title, 'Prepare every table');
 });
 
-test('deletion code is exact and case-sensitive; an empty or incorrect code fails', async () => {
-  assert.equal(await verifyDeletionCode('#Br549'), true);
-  for (const value of ['', 'wrong', '#br549', ' #Br549', '#Br549 ', undefined]) {
+test('deletion code must match exactly; an empty or incorrect code fails', async () => {
+  assert.equal(await verifyDeletionCode('2442'), true);
+  for (const value of ['', 'wrong', '#Br549', ' 2442', '2442 ', undefined]) {
     assert.equal(await verifyDeletionCode(value), false);
   }
 });

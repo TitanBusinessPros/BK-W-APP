@@ -28,7 +28,7 @@ test('back of house has its own schedule with add, edit, and code-confirmed dele
   await page.getByLabel('Security code').fill('wrong');
   await page.getByRole('button', { name: 'Delete task', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Sanitize all prep counters' })).toBeVisible();
-  await page.getByLabel('Security code').fill('#Br549');
+  await page.getByLabel('Security code').fill('2442');
   await page.getByRole('button', { name: 'Delete task', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Sanitize all prep counters' })).toHaveCount(0);
 });

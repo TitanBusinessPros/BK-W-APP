@@ -22,7 +22,7 @@ test('customer service goals can be edited, solved, and deleted only with the co
   await page.getByLabel('Security code').fill('wrong');
   await page.getByRole('button', { name: 'Delete goal', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Greet guests promptly' })).toBeVisible();
-  await page.getByLabel('Security code').fill('#Br549');
+  await page.getByLabel('Security code').fill('2442');
   await page.getByRole('button', { name: 'Delete goal', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No customer service goals' })).toBeVisible();
 });

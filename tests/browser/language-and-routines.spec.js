@@ -45,13 +45,13 @@ test('starter deletion requires the exact code on every attempt and persists acr
   await expect(page.getByRole('alert')).toHaveText('Incorrect security code. Try again.');
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).toBeVisible();
   await expect(page.getByLabel('Security code', { exact: true })).toHaveValue('');
-  await page.getByLabel('Security code', { exact: true }).fill('#Br549');
+  await page.getByLabel('Security code', { exact: true }).fill('2442');
   await page.getByRole('button', { name: 'Delete task', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Dismiss notification' }).click();
   await page.getByRole('button', { name: 'Delete Sweep the dining room', exact: true }).click();
   await expect(page.getByLabel('Security code', { exact: true })).toHaveValue('');
-  await page.getByLabel('Security code', { exact: true }).fill('#Br549');
+  await page.getByLabel('Security code', { exact: true }).fill('2442');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: 'Delete Sweep the dining room', exact: true }).click();
   await expect(page.getByLabel('Security code', { exact: true })).toHaveValue('');

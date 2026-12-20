@@ -1,5 +1,5 @@
 // A per-action confirmation safeguard for the device checklist, not a server credential.
-const CODE_DIGEST = '55d7b4f5907b8ec578534d352926c923f99ebe59617112d20c9b8093acbc4f8c';
+const CODE_DIGEST = '069170cf54b2e58a1057173196abf680efbeb5863deb2b59cbfe61f5faa735e6';
 
 export async function verifyDeletionCode(value) {
   if (typeof value !== 'string') return false;
