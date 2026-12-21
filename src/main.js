@@ -29,6 +29,7 @@ let notificationMessage = '';
 let deletionError = '';
 let pendingDeletion = null;
 let pendingEdit = null;
+let pendingAssignId = null;
 let taskError = '';
 let problemError = '';
 let solutionError = '';
@@ -46,7 +47,7 @@ let scheduleArea = currentCategory.id === 'back-of-house' ? 'back-of-house' : 'd
 document.querySelector('#app').innerHTML = pageTemplate(selectedDate);
 const translateTemplate = bindTranslations(document.querySelector('#app'));
 const attribution = `<a class="translation-attribution" href="https://translate.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Traducciones automáticas con Google Translate"><img src="${import.meta.env.BASE_URL}art/google-translate-attribution.png" alt="Powered by Google Translate" width="176" height="16"></a>`;
-for (const dialog of document.querySelectorAll('#delete-dialog, #edit-code-dialog, #problem-dialog, #goal-dialog, #topic-dialog, #solution-dialog, #task-dialog')) {
+for (const dialog of document.querySelectorAll('#delete-dialog, #edit-code-dialog, #assign-dialog, #problem-dialog, #goal-dialog, #topic-dialog, #solution-dialog, #task-dialog')) {
   dialog.querySelector('.dialog-heading').insertAdjacentHTML('afterend', attribution.replace('class="translation-attribution"', 'class="translation-attribution dialog-attribution" data-translation-attribution hidden'));
 }
 document.querySelector('.page-footer').insertAdjacentHTML('beforeend', '<details id="translation-notice" hidden><summary>Sobre las traducciones</summary><p>Algunas traducciones son automáticas y usan Google Translate. Google no garantiza su exactitud, fiabilidad ni idoneidad. Revisa el texto original si necesitas confirmar un detalle.</p><a href="https://translate.google.com/" target="_blank" rel="noopener noreferrer">Google Translate</a><details><summary>Aviso legal en inglés</summary><p lang="en">THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.</p></details></details>');
@@ -259,7 +260,7 @@ function renderSchedule() {
   const filtered = candidates.filter((task) => {
     const done = !!completions[completionId(task, selectedHour)]?.completed && isDue(task, selectedDate);
     return (selectedStatus === 'all' || (selectedStatus === 'done' ? done : !done))
-      && `${taskTitle(task)} ${taskDescription(task)} ${task.title} ${task.description}`.toLocaleLowerCase(locale()).includes(search.toLocaleLowerCase(locale()));
+      && `${taskTitle(task)} ${taskDescription(task)} ${task.title} ${task.description} ${task.assignedTo || ''}`.toLocaleLowerCase(locale()).includes(search.toLocaleLowerCase(locale()));
   });
   const tasksContainer = document.querySelector('#tasks');
   tasksContainer.innerHTML = PHASES.map((phase) => {
@@ -275,6 +276,23 @@ function renderSchedule() {
       return `<div class="task-row ${completed ? 'is-complete' : ''} ${!dueToday ? 'not-due' : ''}"><label class="task-check"><input id="task-${escape(task.id)}" type="checkbox" data-task="${escape(task.id)}" ${completed ? 'checked' : ''} ${!dueToday ? 'disabled' : ''} aria-label="${escape(title)}"><span>${icon('check')}</span></label><div class="task-copy"><label for="task-${escape(task.id)}" class="task-title">${escape(title)}</label><p>${escape(taskDescription(task))}</p>${task.frequency === 'hourly' ? `<span class="hourly-note">${icon('clock')} ${t('Every hour · {hour}', { hour: hourLabel(selectedHour) })}</span>` : ''}${completed ? `<span class="completion-note">${icon('check')} ${escape(completedText)}</span>` : ''}${!dueToday ? `<span class="scheduled-note">${t('Scheduled for {day}', { day: t(WEEKDAYS[task.weekday]) })}</span>` : ''}</div><span class="task-duration">${icon('clock')} ${task.minutes} min</span><button class="button" data-edit-task="${escape(task.id)}" aria-label="${escape(t('Edit task: {title}', { title }))}">${t('Edit')}</button><button class="icon-button delete-task" data-delete="${escape(task.id)}" aria-label="${escape(t('Delete {title}', { title }))}">${icon('trash')}</button></div>`;
     }).join('')}</section>`;
   }).join('') || `<div class="empty-state">${icon(selectedStatus === 'done' ? 'check' : 'sparkles')}<h3>${t(selectedStatus === 'done' ? 'A fresh start awaits' : 'All clear here')}</h3><p>${t(search ? 'No tasks match your search. Try another word.' : selectedStatus === 'done' ? 'Completed tasks will appear here as you go.' : 'There are no tasks in this view. Choose another phase or add a routine.')}</p></div>`;
+  for (const task of filtered) {
+    const editButton = tasksContainer.querySelector(`[data-edit-task="${CSS.escape(task.id)}"]`);
+    if (!editButton) continue;
+    const assignButton = document.createElement('button');
+    assignButton.type = 'button';
+    assignButton.className = 'button assign-button';
+    assignButton.dataset.assignTask = task.id;
+    assignButton.setAttribute('aria-label', t('Assign {title}', { title: taskTitle(task) }));
+    assignButton.textContent = t('Assign');
+    editButton.before(assignButton);
+    if (task.assignedTo) {
+      const label = document.createElement('span');
+      label.className = 'assignment-note';
+      label.textContent = t('Assigned to {name}', { name: task.assignedTo });
+      editButton.closest('.task-row').querySelector('.task-copy').append(label);
+    }
+  }
   if (filtered.length && getLanguage() === 'es') tasksContainer.insertAdjacentHTML('afterbegin', translationAttribution());
 }
 
@@ -288,7 +306,7 @@ renderAccount();
 watchAccount((account) => {
   const changed = user?.uid !== account?.uid;
   if (changed) {
-    for (const id of ['delete-dialog', 'problem-dialog', 'goal-dialog', 'topic-dialog', 'task-dialog', 'solution-dialog']) document.querySelector(`#${id}`).close();
+    for (const id of ['delete-dialog', 'edit-code-dialog', 'assign-dialog', 'problem-dialog', 'goal-dialog', 'topic-dialog', 'task-dialog', 'solution-dialog']) document.querySelector(`#${id}`).close();
   }
   user = account;
   accountReady = true;
@@ -386,6 +404,34 @@ editCodeForm.addEventListener('submit', async (event) => {
     await action();
   } finally { button.disabled = false; }
 });
+const assignDialog = document.querySelector('#assign-dialog');
+const assignForm = document.querySelector('#assign-form');
+function openAssignDialog(id) {
+  const task = allTasks().find((item) => item.id === id);
+  if (!task) return;
+  pendingAssignId = id;
+  assignForm.reset();
+  assignForm.elements.assignedTo.value = task.assignedTo || '';
+  document.querySelector('#assign-task-name').textContent = taskTitle(task);
+  document.querySelector('#assign-error').hidden = true;
+  assignDialog.showModal();
+  assignForm.elements.assignedTo.focus();
+}
+for (const id of ['close-assign', 'cancel-assign']) document.querySelector(`#${id}`).addEventListener('click', () => assignDialog.close());
+assignDialog.addEventListener('close', () => { pendingAssignId = null; assignForm.reset(); });
+assignForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!pendingAssignId) return;
+  const assignedTo = assignForm.elements.assignedTo.value.trim();
+  try {
+    store.updateTask(pendingAssignId, { assignedTo });
+    assignDialog.close();
+    notify(assignedTo ? 'Task assigned.' : 'Assignment removed.');
+  } catch (error) {
+    document.querySelector('#assign-error').textContent = t(error.message);
+    document.querySelector('#assign-error').hidden = false;
+  }
+});
 document.querySelectorAll('[data-status]').forEach((button) => button.addEventListener('click', () => setStatus(button.dataset.status)));
 document.querySelector('#search').addEventListener('input', (event) => { search = event.target.value; renderSchedule(); });
 document.querySelector('#tasks').addEventListener('change', (event) => {
@@ -398,6 +444,8 @@ document.querySelector('#tasks').addEventListener('change', (event) => {
   }
 });
 document.querySelector('#tasks').addEventListener('click', (event) => {
+  const assignButton = event.target.closest('[data-assign-task]');
+  if (assignButton) { requestEdit(() => openAssignDialog(assignButton.dataset.assignTask)); return; }
   const editButton = event.target.closest('[data-edit-task]');
   if (editButton) { requestEdit(() => openTaskEditor(editButton.dataset.editTask)); return; }
   const button = event.target.closest('[data-delete]');

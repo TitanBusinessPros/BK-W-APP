@@ -29,6 +29,8 @@ test('progress excludes tasks that are not due and treats unchecked records as i
 test('custom tasks reject invalid or unbounded input', () => {
   const task = { title: 'Polish handles', description: '', phase: 'opening', frequency: 'daily', weekday: 1, minutes: 5, startsOn: '2026-12-17' };
   assert.equal(validateTask(task), true);
+  assert.equal(validateTask({ ...task, assignedTo: 'Maria' }), true);
+  assert.equal(validateTask({ ...task, assignedTo: 'x'.repeat(101) }), false);
   for (const invalid of [{ title: '   ' }, { title: 'x'.repeat(101) }, { phase: 'unknown' }, { frequency: 'never' }, { minutes: 0 }, { minutes: 181 }, { weekday: 7 }, { startsOn: 'tomorrow' }]) {
     assert.equal(validateTask({ ...task, ...invalid }), false);
   }
