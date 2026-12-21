@@ -30,7 +30,7 @@ export const escape = (value = '') => String(value).replace(/[&<>"']/g, (char) =
 export function pageTemplate(date) {
   return `
   <aside class="sidebar">
-    <a class="brand" href="#" aria-label="${APP_NAME} home"><span class="brand-mark">${icon('sparkles')}</span><span class="brand-name">${APP_NAME}</span></a>
+    <a class="brand" href="#" aria-label="${APP_NAME} home"><img class="brand-logo" src="${import.meta.env.BASE_URL}images/restaurant-management-emblem.png" alt="" width="58" height="58"><span class="brand-name">${APP_NAME}</span></a>
     <div class="workspace"><span class="workspace-icon">${icon('coffee')}</span><span><strong>Restaurant workspace</strong><small>The details make the difference.</small></span></div>
     <p class="nav-label">WORKSPACE</p>
     <nav aria-label="Workspace">${CATEGORIES.map((category) => `<a class="nav-item" href="#${category.id}" data-category-link="${category.id}" aria-label="${category.label}">${icon(category.icon)} <span>${category.label}</span></a>`).join('')}</nav>

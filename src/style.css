@@ -27,6 +27,7 @@ h1, h2, h3, p { margin-top: 0; }
 .sidebar { width: 228px; position: fixed; inset: 0 auto 0 0; background: white; border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 34px 22px 0; z-index: 10; }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 9px; font-family: Manrope, sans-serif; font-size: 27px; font-weight: 800; letter-spacing: -1px; }
 .brand-name { display: block; max-width: 200px; font-size: 16px; line-height: 1.2; letter-spacing: 0; }
+.brand-logo { display: block; width: 58px; height: 58px; object-fit: contain; flex-shrink: 0; }
 .brand-mark { display: grid; place-items: center; width: 42px; height: 44px; background: var(--green); color: white; border-radius: 12px; }
 .brand-mark .icon { width: 27px; height: 27px; }
 .brand-app { display: block; font: 600 8px 'DM Sans', sans-serif; letter-spacing: 2.3px; margin-top: 2px; }
@@ -255,6 +256,7 @@ html { scroll-behavior: smooth; scroll-padding-top: 20px; }
   .topbar-actions { margin-left: auto; }
   .sidebar { width: 76px; padding: 26px 12px 0; }
   .brand { padding: 0; justify-content: center; }
+  .sidebar .brand-logo { width: 44px; height: 44px; }
   .brand > span:last-child, .workspace, .nav-label, .sidebar-note, .sidebar-footer { display: none; }
   .nav-item { font-size: 0; justify-content: center; padding: 15px 0; margin-top: 40px; gap: 0; }
   .nav-item .icon { width: 21px; height: 21px; }
@@ -454,6 +456,7 @@ dialog { width: min(560px, calc(100vw - 28px)); }
 .access-card { background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 30px; display: flex; flex-direction: column; justify-content: center; }
 .access-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; }
 .access-header .brand-name { max-width: 280px; font-size: 20px; }
+.access-header .brand-logo { width: 72px; height: 72px; }
 .access-copy { padding: 55px 15px 25px; }
 .access-copy h1 { font-size: 40px; letter-spacing: -1.2px; }
 .access-description { font-size: 18px; line-height: 1.8; color: #69765e; }
@@ -486,6 +489,8 @@ dialog { width: min(560px, calc(100vw - 28px)); }
   .access-card { padding: 22px 18px; border-radius: 17px; }
   .access-header { gap: 16px; }
   .access-header .brand { font-size: 24px; padding: 0; }
+  .access-header .brand-logo { width: 56px; height: 56px; }
+  .access-header .brand-name { font-size: 16px; }
   .access-copy { padding: 30px 0 18px; }
   .access-copy h1 { font-size: 31px; }
   .access-description { font-size: 17px; }
