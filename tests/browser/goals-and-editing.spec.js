@@ -9,7 +9,7 @@ test('customer service goals can be edited, solved, and deleted only with the co
   await page.getByLabel('Goal name').fill('Welcome guests promptly');
   await page.getByRole('button', { name: 'Add goal', exact: true }).last().click();
   await expect(page.getByRole('heading', { name: 'Welcome guests promptly' })).toBeVisible();
-  await expect(page.locator('#goal-save-status')).toContainText('Saved to your Google account');
+  await expect(page.locator('#goal-save-status')).toContainText('Saved to the restaurant workspace');
   await page.getByRole('button', { name: 'Edit goal: Welcome guests promptly' }).click();
   await authorizeEdit(page, 'wrong');
   await expect(page.locator('#goal-dialog')).toBeHidden();

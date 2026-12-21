@@ -9,6 +9,7 @@ import { icon, googleIcon, escape, pageTemplate } from './view.js';
 import { createContentTranslator } from './content-translation.js';
 import { APP_NAME } from './branding.js';
 import { verifyDeletionCode } from './deletion.js';
+import { canEditRestaurant } from './access.js';
 import './style.css';
 
 let selectedDate = localDate();
@@ -17,6 +18,8 @@ let selectedStatus = 'all';
 let search = '';
 let user = auth.currentUser;
 if (!user) throw new Error('Google sign-in required.');
+let editor = canEditRestaurant(user);
+document.documentElement.classList.toggle('viewer', !editor);
 let accountReady = true;
 let authBusy = false;
 let data = { tasks: {}, problems: {}, goals: {}, topics: {}, completions: {} };
@@ -169,14 +172,14 @@ function notify(message) {
 
 function renderAccount() {
   document.querySelector('#account').innerHTML = user
-    ? `<div class="account-person"><span class="avatar">${escape((user.displayName || user.email || 'G').slice(0, 1).toUpperCase())}</span><span><strong>${escape(user.displayName || t('Google account'))}</strong><small>${t('Personal checklist')}</small></span></div><button class="icon-button" id="sign-out" aria-label="${t('Sign out')}" ${authBusy ? 'disabled' : ''}>${icon('logout')}</button>`
+    ? `<div class="account-person"><span class="avatar">${escape((user.displayName || user.email || 'G').slice(0, 1).toUpperCase())}</span><span><strong>${escape(user.displayName || t('Google account'))}</strong><small>${t('Shared restaurant workspace')} · ${t(editor ? 'Editor' : 'View only')}</small></span></div><button class="icon-button" id="sign-out" aria-label="${t('Sign out')}" ${authBusy ? 'disabled' : ''}>${icon('logout')}</button>`
     : `<span class="device-label"><span class="connection-dot"></span> ${t('Device checklist')}</span><button class="button google-button" id="sign-in" ${!accountReady || authBusy ? 'disabled' : ''}>${googleIcon} ${t(authBusy || !accountReady ? 'Connecting…' : 'Sign in with Google')}</button>`;
 }
 
 function renderStatus() {
   for (const selector of ['#save-status', '#problem-save-status', '#goal-save-status']) {
     document.querySelector(selector).innerHTML = syncState === 'local'
-      ? ''
+      ? `<span class="connection-dot"></span><span>${escape(t('Saved on this device only. Not shared yet.'))}</span>`
       : `<span class="connection-dot ${syncState === 'synced' ? 'connected' : ''}"></span><span>${escape(t(syncMessage))}</span>`;
   }
   document.querySelector('#sync-retry').hidden = !user || syncState === 'synced' || syncState === 'syncing';
@@ -279,7 +282,7 @@ function renderSchedule() {
       const completed = dueToday && record?.completed;
       const title = taskTitle(task);
       const completedText = completed ? t('Completed by {name} at {time}', { name: record.completedBy === 'Device checklist' ? t(record.completedBy) : record.completedBy, time: new Date(record.completedAt).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) }) : '';
-      return `<div class="task-row ${completed ? 'is-complete' : ''} ${!dueToday ? 'not-due' : ''}"><label class="task-check"><input id="task-${escape(task.id)}" type="checkbox" data-task="${escape(task.id)}" ${completed ? 'checked' : ''} ${!dueToday ? 'disabled' : ''} aria-label="${escape(title)}"><span>${icon('check')}</span></label><div class="task-copy"><label for="task-${escape(task.id)}" class="task-title">${escape(title)}</label><p>${escape(taskDescription(task))}</p>${task.frequency === 'hourly' ? `<span class="hourly-note">${icon('clock')} ${t('Every hour · {hour}', { hour: hourLabel(selectedHour) })}</span>` : ''}${completed ? `<span class="completion-note">${icon('check')} ${escape(completedText)}</span>` : ''}${!dueToday ? `<span class="scheduled-note">${t('Scheduled for {day}', { day: t(WEEKDAYS[task.weekday]) })}</span>` : ''}</div><span class="task-duration">${icon('clock')} ${task.minutes} min</span><button class="button" data-edit-task="${escape(task.id)}" aria-label="${escape(t('Edit task: {title}', { title }))}">${t('Edit')}</button><button class="icon-button delete-task" data-delete="${escape(task.id)}" aria-label="${escape(t('Delete {title}', { title }))}">${icon('trash')}</button></div>`;
+      return `<div class="task-row ${completed ? 'is-complete' : ''} ${!dueToday ? 'not-due' : ''}"><label class="task-check"><input id="task-${escape(task.id)}" type="checkbox" data-task="${escape(task.id)}" ${completed ? 'checked' : ''} ${!dueToday || !editor ? 'disabled' : ''} aria-label="${escape(title)}"><span>${icon('check')}</span></label><div class="task-copy"><label for="task-${escape(task.id)}" class="task-title">${escape(title)}</label><p>${escape(taskDescription(task))}</p>${task.frequency === 'hourly' ? `<span class="hourly-note">${icon('clock')} ${t('Every hour · {hour}', { hour: hourLabel(selectedHour) })}</span>` : ''}${completed ? `<span class="completion-note">${icon('check')} ${escape(completedText)}</span>` : ''}${!dueToday ? `<span class="scheduled-note">${t('Scheduled for {day}', { day: t(WEEKDAYS[task.weekday]) })}</span>` : ''}</div><span class="task-duration">${icon('clock')} ${task.minutes} min</span><button class="button" data-edit-task="${escape(task.id)}" aria-label="${escape(t('Edit task: {title}', { title }))}">${t('Edit')}</button><button class="icon-button delete-task" data-delete="${escape(task.id)}" aria-label="${escape(t('Delete {title}', { title }))}">${icon('trash')}</button></div>`;
     }).join('')}</section>`;
   }).join('') || `<div class="empty-state">${icon(selectedStatus === 'done' ? 'check' : 'sparkles')}<h3>${t(selectedStatus === 'done' ? 'A fresh start awaits' : 'All clear here')}</h3><p>${t(search ? 'No tasks match your search. Try another word.' : selectedStatus === 'done' ? 'Completed tasks will appear here as you go.' : 'There are no tasks in this view. Choose another phase or add a routine.')}</p></div>`;
   for (const task of filtered) {
@@ -315,6 +318,8 @@ watchAccount((account) => {
     for (const id of ['delete-dialog', 'edit-code-dialog', 'assign-dialog', 'problem-dialog', 'goal-dialog', 'topic-dialog', 'task-dialog', 'solution-dialog']) document.querySelector(`#${id}`).close();
   }
   user = account;
+  editor = canEditRestaurant(user);
+  document.documentElement.classList.toggle('viewer', !editor);
   accountReady = true;
   if (changed) store.setAccount(user, selectedDate);
   renderAccount();
@@ -333,7 +338,7 @@ document.querySelector('#account').addEventListener('click', async (event) => {
   renderAccount();
   try {
     await request;
-    notify(signIn ? 'Signed in. Your account has its own checklist; device-only work stays separate.' : 'Signed out. You are viewing this device’s checklist.');
+    notify(signIn ? 'Signed in to the shared restaurant workspace.' : 'Signed out.');
   } catch (error) {
     notify(signIn ? authErrorMessage(error) : 'We could not sign you out. Please try again.');
   } finally { authBusy = false; renderAccount(); }
@@ -381,6 +386,7 @@ function setStatus(status) {
 const editCodeDialog = document.querySelector('#edit-code-dialog');
 const editCodeForm = document.querySelector('#edit-code-form');
 function requestEdit(action, mode = 'edit') {
+  if (!editor) return;
   pendingEdit = action;
   document.querySelector('#edit-code-title').textContent = t(mode === 'add' ? 'Add item?' : mode === 'complete' ? 'Update task?' : 'Edit item?');
   document.querySelector('#edit-code-description').textContent = t(mode === 'add' ? 'Enter the security code to add this item. The code is required every time.' : mode === 'complete' ? 'Enter the security code to change task completion. The code is required every time.' : 'Enter the security code to edit this item. The code is required every time.');
@@ -536,6 +542,7 @@ solutionForm.addEventListener('submit', (event) => {
 });
 
 function openDeletion(kind, item) {
+  if (!editor) return;
   pendingDeletion = { kind, item };
   document.querySelector('#delete-form').reset();
   document.querySelector('#delete-code').removeAttribute('aria-invalid');

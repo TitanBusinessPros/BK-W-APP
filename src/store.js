@@ -4,15 +4,20 @@ import { validateTask, visibleTasks } from './schedule.js';
 import { verifyDeletionCode } from './deletion.js';
 import { validateProblem, visibleProblems } from './problems.js';
 import { validateTopic, visibleTopics } from './topics.js';
+import { canEditRestaurant } from './access.js';
 
 const db = getFirestore(app);
 if (useEmulators) connectFirestoreEmulator(db, '127.0.0.1', 8080);
 const fresh = () => ({ tasks: {}, problems: {}, goals: {}, topics: {}, completions: {}, pending: {} });
 const SYNC_COLLECTIONS = 5;
 
-// Each Google account has an isolated cache. The device checklist stays separate.
+const SHARED_ROOT = 'restaurants/main';
+const SHARED_KEY = 'bk-w-app:shared:v1';
+
+// Signed-in staff share one restaurant cache and database workspace.
 export function createStore({ storage, onChange, onStatus }) {
   let uid = null;
+  let editor = false;
   let key;
   let state = fresh();
   let date;
@@ -72,11 +77,11 @@ export function createStore({ storage, onChange, onStatus }) {
       }
     }, 8000);
     const paths = [
-      { name: 'tasks', path: `users/${uid}/cleaningTasks`, apply: (items) => { state.tasks = items; } },
-      { name: 'problems', path: `users/${uid}/problems`, apply: (items) => { state.problems = items; } },
-      { name: 'goals', path: `users/${uid}/goals`, apply: (items) => { state.goals = items; } },
-      { name: 'topics', path: `users/${uid}/moraleTopics`, apply: (items) => { state.topics = items; } },
-      { name: `days/${selectedDate}/completions`, path: `users/${uid}/days/${selectedDate}/completions`, apply: (items) => { state.completions[selectedDate] = items; } },
+      { name: 'tasks', path: `${SHARED_ROOT}/cleaningTasks`, apply: (items) => { state.tasks = items; } },
+      { name: 'problems', path: `${SHARED_ROOT}/problems`, apply: (items) => { state.problems = items; } },
+      { name: 'goals', path: `${SHARED_ROOT}/goals`, apply: (items) => { state.goals = items; } },
+      { name: 'topics', path: `${SHARED_ROOT}/moraleTopics`, apply: (items) => { state.topics = items; } },
+      { name: `days/${selectedDate}/completions`, path: `${SHARED_ROOT}/days/${selectedDate}/completions`, apply: (items) => { state.completions[selectedDate] = items; } },
     ];
     for (const { name, path, apply } of paths) {
       unsubscribers.push(onSnapshot(collection(db, path), { includeMetadataChanges: true }, (snapshot) => {
@@ -95,7 +100,7 @@ export function createStore({ storage, onChange, onStatus }) {
         loaded.add(name);
         persist();
         emit();
-        if (!Object.keys(state.pending).length && loaded.size === SYNC_COLLECTIONS) onStatus('synced', 'Saved to your Google account');
+        if (!Object.keys(state.pending).length && loaded.size === SYNC_COLLECTIONS) onStatus('synced', 'Saved to the restaurant workspace');
       }, () => {
         if (generation === ownGeneration && subscription === ownSubscription) syncError();
       }));
@@ -104,7 +109,7 @@ export function createStore({ storage, onChange, onStatus }) {
   }
 
   function remotePath(path) {
-    return `users/${uid}/${path.startsWith('tasks/') ? path.replace('tasks/', 'cleaningTasks/') : path.startsWith('topics/') ? path.replace('topics/', 'moraleTopics/') : path}`;
+    return `${SHARED_ROOT}/${path.startsWith('tasks/') ? path.replace('tasks/', 'cleaningTasks/') : path.startsWith('topics/') ? path.replace('topics/', 'moraleTopics/') : path}`;
   }
 
   async function flush() {
@@ -124,7 +129,7 @@ export function createStore({ storage, onChange, onStatus }) {
         persist();
       }
       if (generation === ownGeneration && !Object.keys(state.pending).length && loaded.size === SYNC_COLLECTIONS) {
-        onStatus('synced', 'Saved to your Google account');
+        onStatus('synced', 'Saved to the restaurant workspace');
       }
     } catch {
       if (generation === ownGeneration) syncError();
@@ -137,11 +142,41 @@ export function createStore({ storage, onChange, onStatus }) {
   }
 
   function queue(path, data) {
+    if (!editor) throw new Error('Only the restaurant owner can make changes.');
     if (uid) state.pending[path] = { id: crypto.randomUUID(), data };
     persist();
     emit();
     if (uid) void flush();
     else reportLocal();
+  }
+
+  function importLegacyAccount() {
+    if (!editor) return;
+    const marker = `bk-w-app:shared-imported:v1:${uid}`;
+    try {
+      if (storage.getItem(marker)) return;
+      const old = JSON.parse(storage.getItem(`bk-w-app:cleaning:v1:${uid}`) || 'null');
+      if (old && typeof old === 'object') {
+        for (const [name, path] of [['tasks', 'tasks'], ['problems', 'problems'], ['goals', 'goals'], ['topics', 'topics']]) {
+          for (const [id, record] of Object.entries(old[name] || {})) {
+            if (!record || typeof record !== 'object') continue;
+            state[name][id] = record;
+            state.pending[`${path}/${id}`] = { id: crypto.randomUUID(), data: record };
+          }
+        }
+        for (const [day, records] of Object.entries(old.completions || {})) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+          state.completions[day] ??= {};
+          for (const [id, record] of Object.entries(records || {})) {
+            if (!record || typeof record !== 'object') continue;
+            state.completions[day][id] = record;
+            state.pending[`days/${day}/completions/${id}`] = { id: crypto.randomUUID(), data: record };
+          }
+        }
+      }
+      persist();
+      if (localAvailable) storage.setItem(marker, '1');
+    } catch { /* Retain the old cache and try again next time. */ }
   }
 
   return {
@@ -151,7 +186,8 @@ export function createStore({ storage, onChange, onStatus }) {
       unsubscribers.forEach((unsubscribe) => unsubscribe());
       unsubscribers = [];
       uid = user?.uid ?? null;
-      key = `bk-w-app:cleaning:v1:${uid || 'device'}`;
+      editor = canEditRestaurant(user);
+      key = uid ? SHARED_KEY : 'bk-w-app:cleaning:v1:device';
       date = selectedDate;
       blocked = false;
       localAvailable = true;
@@ -165,6 +201,7 @@ export function createStore({ storage, onChange, onStatus }) {
       if (!state.problems || typeof state.problems !== 'object' || Array.isArray(state.problems)) state.problems = {};
       if (!state.goals || typeof state.goals !== 'object' || Array.isArray(state.goals)) state.goals = {};
       if (!state.topics || typeof state.topics !== 'object' || Array.isArray(state.topics)) state.topics = {};
+      importLegacyAccount();
       persist();
       emit();
       subscribe();

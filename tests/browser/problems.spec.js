@@ -6,7 +6,7 @@ async function addProblem(page, title, description = '') {
   await page.getByRole('button', { name: 'Add problem', exact: true }).click();
   await authorizeAdd(page);
   await page.getByLabel('Problem name', { exact: true }).fill(title);
-  await page.getByLabel('Details').fill(description);
+  await page.getByLabel('Details (optional)', { exact: true }).fill(description);
   await page.getByRole('button', { name: 'Add to problems', exact: true }).click();
   await page.getByRole('button', { name: 'Dismiss notification' }).click();
 }
@@ -21,7 +21,7 @@ test('add problems with details, safely render input, and retain them across dat
   await expect(page.locator('#problems-list')).toContainText(description);
   await expect(page.locator('#problems-list img')).toHaveCount(0);
   await expect(page.locator('#problem-count')).toHaveText('1 current problem');
-  await expect(page.locator('#problem-save-status')).toContainText('Saved to your Google account');
+  await expect(page.locator('#problem-save-status')).toContainText('Saved to the restaurant workspace');
   await page.getByRole('tab', { name: 'Dining room', exact: true }).click();
   await page.getByLabel('Schedule date').fill('2026-12-17');
   await expect(page.locator('#progress-description')).toHaveText('0 of 11 tasks complete');
