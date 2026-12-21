@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { STARTER_TASKS, isDue, moveDate, localDate, parseDate, progress, validateTask, completionId, visibleTasks } from '../src/schedule.js';
 import { verifyAppPassword, verifyDeletionCode } from '../src/deletion.js';
 import { validateProblem, visibleProblems } from '../src/problems.js';
+import { countWords, validateTopic, PLAN_WORD_LIMIT } from '../src/topics.js';
 
 test('daily tasks repeat, while weekly tasks only count on their scheduled weekday', () => {
   assert.equal(STARTER_TASKS.filter((task) => isDue(task, '2026-12-21')).length, 14);
@@ -96,4 +97,13 @@ test('solutions are optional for old records, bounded, and required before marki
   assert.equal(validateProblem(problem), true);
   assert.equal(validateProblem({ ...problem, solution: 'Tighten screws', status: 'resolved', solutionBy: 'Alex', solutionAt: 2 }), true);
   for (const invalid of [{ status: 'resolved' }, { solution: 'x'.repeat(1001) }, { status: 'unknown' }, { solutionAt: -1 }, { solutionBy: 'x'.repeat(101) }]) assert.equal(validateProblem({ ...problem, ...invalid }), false);
+});
+
+test('restaurant future plans allow 2,000 words and reject a 2,001st word', () => {
+  const plan = { id: 'future-plan', title: 'New service', body: Array(PLAN_WORD_LIMIT).fill('idea').join(' '), category: 'restaurant-future-plans', createdAt: 1 };
+  assert.equal(countWords(plan.body), PLAN_WORD_LIMIT);
+  assert.equal(validateTopic(plan), true);
+  assert.equal(validateTopic({ ...plan, body: `${plan.body} extra` }), false);
+  assert.equal(validateTopic({ ...plan, body: 'x'.repeat(100001) }), false);
+  assert.equal(validateTopic({ ...plan, category: 'team-morale', body: 'x'.repeat(3001) }), false);
 });

@@ -61,12 +61,12 @@ service cloud.firestore {
     function isTopic(topicId) {
       return request.resource.data.keys().hasOnly(['id', 'title', 'body', 'createdAt', 'category'])
         && request.resource.data.id == topicId
-        && request.resource.data.get('category', 'team-morale') in ['team-morale', 'future-promotions']
+        && request.resource.data.get('category', 'team-morale') in ['team-morale', 'future-promotions', 'restaurant-future-plans']
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 120
         && request.resource.data.body is string
-        && request.resource.data.body.size() <= 3000
+        && request.resource.data.body.size() <= (request.resource.data.get('category', 'team-morale') == 'restaurant-future-plans' ? 100000 : 3000)
         && request.resource.data.createdAt is int
         && request.resource.data.createdAt >= 0;
     }

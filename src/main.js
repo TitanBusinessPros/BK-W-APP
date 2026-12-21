@@ -3,7 +3,7 @@ import { PHASES, WEEKDAYS, localDate, parseDate, moveDate, isDue, progress, comp
 import { t, getLanguage, setLanguage, locale, bindTranslations } from './i18n.js';
 import { createStore } from './store.js';
 import { visibleProblems } from './problems.js';
-import { visibleTopics } from './topics.js';
+import { visibleTopics, countWords, PLAN_WORD_LIMIT } from './topics.js';
 import { CATEGORIES, categoryFromHash } from './categories.js';
 import { icon, googleIcon, escape, pageTemplate } from './view.js';
 import { createContentTranslator } from './content-translation.js';
@@ -81,6 +81,7 @@ function updateLanguage() {
   if (solutionError) document.querySelector('#solution-error').textContent = t(solutionError);
   if (goalError) document.querySelector('#goal-error').textContent = t(goalError);
   if (topicError) document.querySelector('#topic-error').textContent = t(topicError);
+  if (document.querySelector('#topic-dialog').open) configureTopicForm(!!editingTopicId);
   if (pendingDeletion) renderDeletion();
   updateStartsNote();
   renderCategory();
@@ -206,18 +207,23 @@ function renderGoals() { renderIssueList('goal'); }
 
 function renderTopics() {
   const allTopics = visibleTopics(data.topics);
-  for (const category of ['team-morale', 'future-promotions']) {
-  const promotions = category === 'future-promotions';
+  const views = [
+    ['team-morale', '#topic-count', '#topics-list', '1 team morale topic', '{count} team morale topics', 'No team morale topics yet', 'Add a topic to start the conversation.'],
+    ['future-promotions', '#promotion-count', '#promotions-list', '1 future promotion topic', '{count} future promotion topics', 'No future promotion topics yet', 'Add a topic to plan a promotion.'],
+    ['restaurant-future-plans', '#plan-count', '#plans-list', '1 restaurant future plan', '{count} restaurant future plans', 'No restaurant future plans yet', 'Add a plan to record your ideas.'],
+  ];
+  for (const [category, countSelector, listSelector, singular, plural, emptyTitle, emptyText] of views) {
+  const plans = category === 'restaurant-future-plans';
   const topics = allTopics.filter((topic) => (topic.category || 'team-morale') === category);
-  document.querySelector(promotions ? '#promotion-count' : '#topic-count').textContent = t(topics.length === 1 ? promotions ? '1 future promotion topic' : '1 team morale topic' : promotions ? '{count} future promotion topics' : '{count} team morale topics', { count: topics.length });
-  const list = document.querySelector(promotions ? '#promotions-list' : '#topics-list');
+  document.querySelector(countSelector).textContent = t(topics.length === 1 ? singular : plural, { count: topics.length });
+  const list = document.querySelector(listSelector);
   list.innerHTML = topics.length
     ? `<ul class="problem-list">${topics.map((topic) => {
       const title = contentTranslator.display(topic.title);
       const body = contentTranslator.display(topic.body);
-      return `<li class="problem-row"><span class="problem-indicator">${icon('sparkles')}</span><div class="problem-copy"><h3>${escape(title)}</h3>${body ? `<p class="topic-body">${escape(body)}</p>` : ''}<button class="button" data-edit-topic="${escape(topic.id)}" aria-label="${escape(t('Edit topic: {title}', { title }))}">${t('Edit')}</button></div><button class="icon-button delete-task" data-delete-topic="${escape(topic.id)}" aria-label="${escape(t('Delete topic: {title}', { title }))}">${icon('trash')}</button></li>`;
+      return `<li class="problem-row"><span class="problem-indicator">${icon(plans ? 'calendar' : 'sparkles')}</span><div class="problem-copy"><h3>${escape(title)}</h3>${body ? `${plans ? `<strong class="topic-comment-heading">${t('Comments')}</strong>` : ''}<p class="topic-body">${escape(body)}</p>` : ''}<button class="button" data-edit-topic="${escape(topic.id)}" aria-label="${escape(t('Edit topic: {title}', { title }))}">${t('Edit')}</button></div><button class="icon-button delete-task" data-delete-topic="${escape(topic.id)}" aria-label="${escape(t('Delete topic: {title}', { title }))}">${icon('trash')}</button></li>`;
     }).join('')}</ul>`
-    : `<div class="empty-state problem-empty">${icon('sparkles')}<h3>${t(promotions ? 'No future promotion topics yet' : 'No team morale topics yet')}</h3><p>${t(promotions ? 'Add a topic to plan a promotion.' : 'Add a topic to start the conversation.')}</p></div>`;
+    : `<div class="empty-state problem-empty">${icon(plans ? 'calendar' : 'sparkles')}<h3>${t(emptyTitle)}</h3><p>${t(emptyText)}</p></div>`;
   if (topics.length && getLanguage() === 'es') list.insertAdjacentHTML('afterbegin', translationAttribution());
   }
 }
@@ -477,7 +483,7 @@ document.querySelector('#goals-list').addEventListener('click', (event) => {
   if (goal) openDeletion('goal', goal);
 });
 
-for (const selector of ['#topics-list', '#promotions-list']) document.querySelector(selector).addEventListener('click', (event) => {
+for (const selector of ['#topics-list', '#promotions-list', '#plans-list']) document.querySelector(selector).addEventListener('click', (event) => {
   const editButton = event.target.closest('[data-edit-topic]');
   if (editButton) { requestEdit(() => openTopicEditor(editButton.dataset.editTopic)); return; }
   const deleteButton = event.target.closest('[data-delete-topic]');
@@ -547,7 +553,7 @@ deleteForm.addEventListener('submit', async (event) => {
     else if (kind === 'problem') await store.removeProblem(item.id, deleteForm.elements.code.value);
     else await store.removeTask(item.id, deleteForm.elements.code.value);
     deleteDialog.close();
-    document.querySelector(kind === 'topic' ? item.category === 'future-promotions' ? '#add-promotion' : '#add-topic' : kind === 'goal' ? '#add-goal' : kind === 'problem' ? '#add-problem' : scheduleArea === 'back-of-house' ? '#add-boh-task' : '#add-task').focus({ preventScroll: true });
+    document.querySelector(kind === 'topic' ? item.category === 'restaurant-future-plans' ? '#add-plan' : item.category === 'future-promotions' ? '#add-promotion' : '#add-topic' : kind === 'goal' ? '#add-goal' : kind === 'problem' ? '#add-problem' : scheduleArea === 'back-of-house' ? '#add-boh-task' : '#add-task').focus({ preventScroll: true });
     notify(kind === 'topic' ? 'Topic removed from the list.' : kind === 'goal' ? 'Goal removed from the list.' : kind === 'problem' ? 'Problem removed from the list.' : 'Task removed from your schedule.');
   } catch (error) {
     deletionError = error.message;
@@ -657,15 +663,40 @@ goalForm.addEventListener('submit', (event) => {
 const topicDialog = document.querySelector('#topic-dialog');
 const topicForm = document.querySelector('#topic-form');
 let topicCategory = 'team-morale';
-for (const [selector, category] of [['#add-topic', 'team-morale'], ['#add-promotion', 'future-promotions']]) document.querySelector(selector).addEventListener('click', () => {
+function updatePlanWordCount() {
+  const counter = document.querySelector('#plan-word-count');
+  if (topicCategory !== 'restaurant-future-plans') { counter.hidden = true; document.querySelector('#save-topic').disabled = false; return; }
+  const remaining = PLAN_WORD_LIMIT - countWords(savedValue(topicForm.elements.body));
+  counter.hidden = false;
+  counter.textContent = remaining < 0
+    ? t(Math.abs(remaining) === 1 ? '1 word over limit' : '{count} words over limit', { count: Math.abs(remaining).toLocaleString(locale()) })
+    : t(remaining === 1 ? '1 word left' : '{count} words left', { count: remaining.toLocaleString(locale()) });
+  counter.classList.toggle('over-limit', remaining < 0);
+  document.querySelector('#save-topic').disabled = remaining < 0;
+}
+function configureTopicForm(editing) {
+  const plans = topicCategory === 'restaurant-future-plans';
+  document.querySelector('#topic-title-label').textContent = t(plans ? 'Plan title' : 'Topic title');
+  document.querySelector('#topic-body-label').textContent = t(plans ? 'Comments' : 'Topic details');
+  topicForm.elements.body.maxLength = plans ? 100000 : 3000;
+  topicForm.elements.body.rows = plans ? 14 : 9;
+  topicForm.elements.body.placeholder = t(plans ? 'Write comments about this plan.' : 'Write a few paragraphs about this topic.');
+  const heading = plans ? editing ? 'Edit restaurant future plan' : 'Add a restaurant future plan'
+    : topicCategory === 'future-promotions' ? editing ? 'Edit future promotion topic' : 'Add a future promotion topic'
+      : editing ? 'Edit team morale topic' : 'Add a team morale topic';
+  document.querySelector('#topic-dialog-title').textContent = t(heading);
+  document.querySelector('#save-topic').textContent = t(editing ? 'Save changes' : plans ? 'Add plan' : 'Add topic');
+  updatePlanWordCount();
+}
+topicForm.elements.body.addEventListener('input', updatePlanWordCount);
+for (const [selector, category] of [['#add-topic', 'team-morale'], ['#add-promotion', 'future-promotions'], ['#add-plan', 'restaurant-future-plans']]) document.querySelector(selector).addEventListener('click', () => {
   topicCategory = category;
   editingTopicId = null;
   topicForm.reset();
   for (const field of [topicForm.elements.title, topicForm.elements.body]) editableValue(field, '');
   topicError = '';
   document.querySelector('#topic-error').hidden = true;
-  document.querySelector('#topic-dialog-title').textContent = t(category === 'future-promotions' ? 'Add a future promotion topic' : 'Add a team morale topic');
-  document.querySelector('#save-topic').innerHTML = `${icon('plus')} ${t('Add topic')}`;
+  configureTopicForm(false);
   topicDialog.showModal();
   topicForm.elements.title.focus();
 });
@@ -679,8 +710,7 @@ async function openTopicEditor(id) {
   } catch { notify('Translation unavailable'); return; }
   topicError = '';
   document.querySelector('#topic-error').hidden = true;
-  document.querySelector('#topic-dialog-title').textContent = t(topicCategory === 'future-promotions' ? 'Edit future promotion topic' : 'Edit team morale topic');
-  document.querySelector('#save-topic').textContent = t('Save changes');
+  configureTopicForm(true);
   topicDialog.showModal();
   topicForm.elements.title.focus();
 }
@@ -692,6 +722,7 @@ topicForm.addEventListener('submit', (event) => {
   const body = savedValue(topicForm.elements.body).trim();
   const wasEditing = !!editingTopicId;
   try {
+    if (topicCategory === 'restaurant-future-plans' && countWords(body) > PLAN_WORD_LIMIT) throw new Error('Keep comments to 2,000 words or fewer.');
     if (wasEditing) store.updateTopic(editingTopicId, { title, body });
     else store.addTopic({ id: crypto.randomUUID(), title, body, category: topicCategory, createdAt: Date.now() });
     topicDialog.close();

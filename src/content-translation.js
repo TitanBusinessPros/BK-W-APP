@@ -5,6 +5,21 @@ import { getLanguage, t } from './i18n.js';
 const CACHE_LIMIT = 500;
 const MAX_BATCH_CHARS = 3000;
 
+export function translationChunks(text) {
+  const chunks = [];
+  let remaining = text;
+  while (remaining.length > MAX_BATCH_CHARS) {
+    let cut = Math.max(remaining.lastIndexOf('\n', MAX_BATCH_CHARS), remaining.lastIndexOf(' ', MAX_BATCH_CHARS), remaining.lastIndexOf('\t', MAX_BATCH_CHARS));
+    if (cut < MAX_BATCH_CHARS / 2) cut = MAX_BATCH_CHARS;
+    const separator = /\s/u.test(remaining[cut] || '') ? remaining[cut] : '';
+    chunks.push({ text: remaining.slice(0, cut), separator });
+    remaining = remaining.slice(cut + separator.length);
+  }
+  if (remaining.trim()) chunks.push({ text: remaining, separator: '' });
+  else if (chunks.length) chunks[chunks.length - 1].separator += remaining;
+  return chunks;
+}
+
 export function createContentTranslator(uid, onChange) {
   const storageKey = `bk-w-app:translations:${uid}`;
   let saved = {};
@@ -61,6 +76,8 @@ export function createContentTranslator(uid, onChange) {
 
   function display(text) {
     if (!text || getLanguage() !== 'es') return text || '';
+    if (!text.trim()) return text;
+    if (text.length > MAX_BATCH_CHARS) return translationChunks(text).map((chunk) => display(chunk.text) + chunk.separator).join('');
     const builtIn = t(text);
     if (builtIn !== text) return builtIn;
     if (cache.has(text)) return cache.get(text);
@@ -71,6 +88,12 @@ export function createContentTranslator(uid, onChange) {
 
   async function translate(text) {
     if (!text || getLanguage() !== 'es') return text || '';
+    if (!text.trim()) return text;
+    if (text.length > MAX_BATCH_CHARS) {
+      let result = '';
+      for (const chunk of translationChunks(text)) result += await translate(chunk.text) + chunk.separator;
+      return result;
+    }
     const builtIn = t(text);
     if (builtIn !== text) return builtIn;
     if (cache.has(text)) return cache.get(text);
