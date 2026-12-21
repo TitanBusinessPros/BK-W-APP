@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { authorizeAdd, setTaskCompletion } from '../support/login.js';
 
 async function signIn(page, email, name='Test Cleaner') {
   const popupPromise=page.waitForEvent('popup');
@@ -24,6 +25,7 @@ async function signIn(page, email, name='Test Cleaner') {
 async function addProblem(page,title){
  await page.getByRole('tab',{name:'Current known problems',exact:true}).click();
  await page.getByRole('button',{name:'Add problem',exact:true}).click();
+ await authorizeAdd(page);
  await page.getByLabel('Problem name',{exact:true}).fill(title);
  await page.getByRole('button',{name:'Add to problems',exact:true}).click();
  await page.getByRole('button',{name:'Dismiss notification'}).click();
@@ -54,12 +56,12 @@ test('Google and password entry, cross-device solution sync, sign-out, and accou
    await expect(page.locator('.problem-solution')).toContainText('Order a new latch.');
    await expect(page.locator('.problem-status')).toHaveText('Open');
    await second.getByRole('button',{name:'Delete problem: Loose handle',exact:true}).click();
-   await second.getByLabel('Security code',{exact:true}).fill('2442');
+   await second.locator('#delete-dialog').getByLabel('Security code',{exact:true}).fill('2442');
    await second.getByRole('button',{name:'Delete problem',exact:true}).click();
    await expect(page.getByRole('heading',{name:'Loose handle',exact:true})).toHaveCount(0);
  }finally{await secondContext.close();}
  await page.getByRole('tab',{name:'Dining room',exact:true}).click();
- await page.getByRole('checkbox',{name:'Clean and set the tables',exact:true}).check();
+ await setTaskCompletion(page, page.getByRole('checkbox',{name:'Clean and set the tables',exact:true}), true);
  await expect(page.locator('#save-status')).toContainText('Saved to your Google account');
  await page.getByRole('button',{name:'Sign out',exact:true}).click();
  await expect(page.locator('#access-google')).toBeVisible();

@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.js';
+import { authorizeAdd, setTaskCompletion } from '../support/login.js';
 
 test('each category shows only its own content and switching keeps schedule state', async ({ page }) => {
   await page.goto('/');
@@ -10,7 +11,7 @@ test('each category shows only its own content and switching keeps schedule stat
   await expect(page.getByRole('button', { name: 'Add problem', exact: true })).toHaveCount(0);
   await page.getByLabel('Schedule date').fill('2026-12-17');
   await page.getByRole('tab', { name: 'Opening', exact: false }).click();
-  await page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true }).check();
+  await setTaskCompletion(page, page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true }), true);
   await problems.click();
   await expect(page).toHaveURL(/#problems$/);
   await expect(page.locator('#category-panel-problems')).toBeVisible();
@@ -57,6 +58,7 @@ test('category tabs work with the keyboard and preserve Spanish labels', async (
   await expect(page.locator('#current-category')).toHaveText('Problemas actuales conocidos');
   await expect(page).toHaveTitle('Problemas actuales conocidos · General Managment Restaurant Helper 1.0');
   await page.getByRole('button', { name: 'Agregar problema', exact: true }).click();
+  await authorizeAdd(page);
   await page.getByLabel('Nombre del problema', { exact: true }).fill('Manija suelta');
   await page.getByRole('button', { name: 'Agregar a problemas', exact: true }).click();
   await page.getByRole('button', { name: 'Cerrar aviso' }).click();

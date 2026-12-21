@@ -382,9 +382,9 @@ const editCodeDialog = document.querySelector('#edit-code-dialog');
 const editCodeForm = document.querySelector('#edit-code-form');
 function requestEdit(action, mode = 'edit') {
   pendingEdit = action;
-  document.querySelector('#edit-code-title').textContent = t(mode === 'add' ? 'Add item?' : 'Edit item?');
-  document.querySelector('#edit-code-description').textContent = t(mode === 'add' ? 'Enter the security code to add this item. The code is required every time.' : 'Enter the security code to edit this item. The code is required every time.');
-  document.querySelector('#confirm-edit-code').textContent = t(mode === 'add' ? 'Continue to add' : 'Continue to edit');
+  document.querySelector('#edit-code-title').textContent = t(mode === 'add' ? 'Add item?' : mode === 'complete' ? 'Update task?' : 'Edit item?');
+  document.querySelector('#edit-code-description').textContent = t(mode === 'add' ? 'Enter the security code to add this item. The code is required every time.' : mode === 'complete' ? 'Enter the security code to change task completion. The code is required every time.' : 'Enter the security code to edit this item. The code is required every time.');
+  document.querySelector('#confirm-edit-code').textContent = t(mode === 'add' ? 'Continue to add' : mode === 'complete' ? 'Continue to update' : 'Continue to edit');
   editCodeForm.reset();
   editCodeForm.elements.code.removeAttribute('aria-invalid');
   document.querySelector('#edit-code-error').hidden = true;
@@ -448,8 +448,13 @@ document.querySelector('#tasks').addEventListener('change', (event) => {
     const id = event.target.dataset.task;
     const task = allTasks().find((item) => item.id === id);
     if (!task || !isDue(task, selectedDate)) return;
-    store.complete(completionId(task, selectedHour), event.target.checked, user?.displayName || user?.email);
-    document.querySelector(`[data-task="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    const completed = event.target.checked;
+    const recordId = completionId(task, selectedHour);
+    event.target.checked = !completed;
+    requestEdit(() => {
+      store.complete(recordId, completed, user?.displayName || user?.email);
+      document.querySelector(`[data-task="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    }, 'complete');
   }
 });
 document.querySelector('#tasks').addEventListener('click', (event) => {
@@ -570,7 +575,7 @@ deleteForm.addEventListener('submit', async (event) => {
 
 const problemDialog = document.querySelector('#problem-dialog');
 const problemForm = document.querySelector('#problem-form');
-document.querySelector('#add-problem').addEventListener('click', () => {
+function openProblemForm() {
   editingProblemId = null;
   problemForm.reset();
   for (const field of [problemForm.elements.title, problemForm.elements.description]) editableValue(field, '');
@@ -580,7 +585,8 @@ document.querySelector('#add-problem').addEventListener('click', () => {
   document.querySelector('#problem-error').hidden = true;
   problemDialog.showModal();
   problemForm.elements.title.focus();
-});
+}
+document.querySelector('#add-problem').addEventListener('click', () => requestEdit(openProblemForm, 'add'));
 async function openProblemEditor(id) {
   const problem = data.problems[id];
   if (!problem || problem.deleted) return;
@@ -619,7 +625,7 @@ problemForm.addEventListener('submit', (event) => {
 
 const goalDialog = document.querySelector('#goal-dialog');
 const goalForm = document.querySelector('#goal-form');
-document.querySelector('#add-goal').addEventListener('click', () => {
+function openGoalForm() {
   editingGoalId = null;
   goalForm.reset();
   for (const field of [goalForm.elements.title, goalForm.elements.description]) editableValue(field, '');
@@ -629,7 +635,8 @@ document.querySelector('#add-goal').addEventListener('click', () => {
   document.querySelector('#save-goal').innerHTML = `${icon('plus')} ${t('Add goal')}`;
   goalDialog.showModal();
   goalForm.elements.title.focus();
-});
+}
+document.querySelector('#add-goal').addEventListener('click', () => requestEdit(openGoalForm, 'add'));
 async function openGoalEditor(id) {
   const goal = data.goals[id];
   if (!goal || goal.deleted) return;
@@ -704,8 +711,7 @@ function openNewTopic(category) {
   topicForm.elements.title.focus();
 }
 for (const [selector, category] of [['#add-topic', 'team-morale'], ['#add-promotion', 'future-promotions'], ['#add-plan', 'restaurant-future-plans']]) document.querySelector(selector).addEventListener('click', () => {
-  if (category === 'restaurant-future-plans') requestEdit(() => openNewTopic(category), 'add');
-  else openNewTopic(category);
+  requestEdit(() => openNewTopic(category), 'add');
 });
 async function openTopicEditor(id) {
   const topic = data.topics[id];

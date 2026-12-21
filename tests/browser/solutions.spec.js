@@ -1,9 +1,10 @@
 import { test, expect } from './fixtures.js';
-import { authorizeEdit } from '../support/login.js';
+import { authorizeAdd, authorizeEdit } from '../support/login.js';
 
 async function createProblem(page) {
   await page.goto('/#problems');
   await page.getByRole('button', { name: 'Add problem', exact: true }).click();
+  await authorizeAdd(page);
   await page.getByLabel('Problem name', { exact: true }).fill('Loose entrance handle');
   await page.getByRole('button', { name: 'Add to problems', exact: true }).click();
   await page.getByRole('button', { name: 'Dismiss notification' }).click();

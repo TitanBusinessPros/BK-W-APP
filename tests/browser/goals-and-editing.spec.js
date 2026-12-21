@@ -1,10 +1,11 @@
 import { test, expect } from './fixtures.js';
-import { authorizeEdit } from '../support/login.js';
+import { authorizeAdd, authorizeEdit } from '../support/login.js';
 
 test('customer service goals can be edited, solved, and deleted only with the code', async ({ page }) => {
   await page.goto('/#customer-service-goals');
   await expect(page.getByRole('heading', { name: 'Customer Service Goals', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Add goal', exact: true }).click();
+  await authorizeAdd(page);
   await page.getByLabel('Goal name').fill('Welcome guests promptly');
   await page.getByRole('button', { name: 'Add goal', exact: true }).last().click();
   await expect(page.getByRole('heading', { name: 'Welcome guests promptly' })).toBeVisible();
@@ -25,10 +26,10 @@ test('customer service goals can be edited, solved, and deleted only with the co
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Greet guests promptly' })).toBeVisible();
   await page.getByRole('button', { name: 'Delete goal: Greet guests promptly' }).click();
-  await page.getByLabel('Security code').fill('wrong');
+  await page.locator('#delete-dialog').getByLabel('Security code').fill('wrong');
   await page.getByRole('button', { name: 'Delete goal', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Greet guests promptly' })).toBeVisible();
-  await page.getByLabel('Security code').fill('2442');
+  await page.locator('#delete-dialog').getByLabel('Security code').fill('2442');
   await page.getByRole('button', { name: 'Delete goal', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No customer service goals' })).toBeVisible();
 });
@@ -44,6 +45,7 @@ test('existing problems and starter cleaning charts can be edited', async ({ pag
   await expect(page.getByRole('checkbox', { name: 'Clean and prepare tables' })).toBeVisible();
   await page.getByRole('tab', { name: 'Current known problems' }).click();
   await page.getByRole('button', { name: 'Add problem' }).click();
+  await authorizeAdd(page);
   await page.getByLabel('Problem name').fill('Loose handle');
   await page.getByRole('button', { name: 'Add to problems' }).click();
   await page.getByRole('button', { name: 'Edit problem: Loose handle' }).click();

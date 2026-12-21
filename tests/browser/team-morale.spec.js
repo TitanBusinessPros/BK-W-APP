@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { authorizeEdit } from '../support/login.js';
+import { authorizeAdd, authorizeEdit } from '../support/login.js';
 
 test('team morale topics support paragraphs, editing, and code-confirmed deletion', async ({ page }) => {
   await page.goto('/#team-morale');
@@ -8,6 +8,7 @@ test('team morale topics support paragraphs, editing, and code-confirmed deletio
   await expect(page.locator('#category-panel-dining-room')).toBeHidden();
 
   await page.getByRole('button', { name: 'Add topic', exact: true }).click();
+  await authorizeAdd(page);
   await page.getByLabel('Topic title').fill('Recognize great teamwork');
   const body = 'Thank the closing team for helping each other.\n\nAsk everyone for one idea to make the shift easier.';
   await page.getByLabel('Topic details').fill(body);
@@ -26,10 +27,10 @@ test('team morale topics support paragraphs, editing, and code-confirmed deletio
   await expect(page.locator('.topic-body')).toContainText('Share a thank-you at the next meeting.');
 
   await page.getByRole('button', { name: 'Delete topic: Celebrate great teamwork' }).click();
-  await page.getByLabel('Security code').fill('wrong');
+  await page.locator('#delete-dialog').getByLabel('Security code').fill('wrong');
   await page.getByRole('button', { name: 'Delete topic', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Celebrate great teamwork' })).toBeVisible();
-  await page.getByLabel('Security code').fill('2442');
+  await page.locator('#delete-dialog').getByLabel('Security code').fill('2442');
   await page.getByRole('button', { name: 'Delete topic', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'No team morale topics yet' })).toBeVisible();
   await page.getByRole('button', { name: 'Español', exact: true }).click();

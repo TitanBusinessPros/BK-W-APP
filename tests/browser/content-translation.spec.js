@@ -24,6 +24,7 @@ test('Spanish toggle translates saved problems, solutions, goals, and future cle
 
   await page.getByRole('tab', { name: 'Current known problems' }).click();
   await page.getByRole('button', { name: 'Add problem' }).click();
+  await authorizeAdd(page);
   await page.getByLabel('Problem name').fill('Broken handle');
   await page.getByLabel('Details').fill('Entrance door.');
   await page.getByRole('button', { name: 'Add to problems' }).click();
@@ -36,6 +37,7 @@ test('Spanish toggle translates saved problems, solutions, goals, and future cle
 
   await page.getByRole('tab', { name: 'Customer Service Goals' }).click();
   await page.getByRole('button', { name: 'Add goal' }).click();
+  await authorizeAdd(page);
   await page.getByLabel('Goal name').fill('Greet every guest');
   await page.getByRole('button', { name: 'Add goal', exact: true }).last().click();
   await page.getByRole('button', { name: 'Dismiss notification' }).click();

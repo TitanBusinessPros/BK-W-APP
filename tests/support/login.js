@@ -23,3 +23,10 @@ export async function authorizeEdit(page, code = '2442') {
 }
 
 export const authorizeAdd = authorizeEdit;
+
+export async function setTaskCompletion(page, task, completed) {
+  await task.click();
+  await authorizeEdit(page);
+  if (completed) await expect(task).toBeChecked();
+  else await expect(task).not.toBeChecked();
+}
