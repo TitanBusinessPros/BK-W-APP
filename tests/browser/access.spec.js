@@ -20,7 +20,7 @@ test('both categories stay locked until Google sign-in and the exact password su
   await expect(page.getByRole('alert')).toHaveText('Incorrect password. Try again.');
   await expect(page.locator('.category-tabs')).toHaveCount(0);
   await expect(page.getByLabel('Restaurant password', { exact: true })).toHaveValue('');
-  await page.getByLabel('Restaurant password', { exact: true }).fill('#Br549');
+  await page.getByLabel('Restaurant password', { exact: true }).fill(process.env.TEST_RESTAURANT_PASSWORD);
   await page.getByRole('button', { name: 'Enter app', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Current known problems', exact: true, level: 1 })).toBeVisible();
   await page.reload();
@@ -33,7 +33,7 @@ test('both categories stay locked until Google sign-in and the exact password su
 test('a new tab requires the password again even with a remembered Google account', async ({ page, context }) => {
   await page.goto('/');
   await googleUser(page, 'new-tab');
-  await page.getByLabel('Restaurant password', { exact: true }).fill('#Br549');
+  await page.getByLabel('Restaurant password', { exact: true }).fill(process.env.TEST_RESTAURANT_PASSWORD);
   await page.getByRole('button', { name: 'Enter app', exact: true }).click();
   await expect(page.locator('.category-tabs')).toBeVisible();
   const second = await context.newPage();

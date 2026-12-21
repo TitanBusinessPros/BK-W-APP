@@ -2,10 +2,27 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { v2 } = require('@google-cloud/translate');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const { createHash } = require('node:crypto');
+const { createHash, timingSafeEqual } = require('node:crypto');
+const { defineSecret } = require('firebase-functions/params');
 
 initializeApp();
+const restaurantPassword = defineSecret('RESTAURANT_PASSWORD');
 const translator = new v2.Translate();
+
+exports.enterRestaurant = onCall({ region: 'us-central1', maxInstances: 5, secrets: [restaurantPassword] }, async (request) => {
+  if (!request.auth || request.auth.token.firebase?.sign_in_provider !== 'google.com') {
+    throw new HttpsError('unauthenticated', 'Sign in with Google first.');
+  }
+  const supplied = request.data?.password;
+  if (typeof supplied !== 'string' || supplied.length > 128) throw new HttpsError('invalid-argument', 'Enter the restaurant password.');
+  const expected = restaurantPassword.value();
+  if (!expected) throw new HttpsError('unavailable', 'Restaurant access is unavailable.');
+  const digest = (value) => createHash('sha256').update(value).digest();
+  if (!timingSafeEqual(digest(supplied), digest(expected))) throw new HttpsError('permission-denied', 'Incorrect password.');
+  const expiresAt = Date.now() + 12 * 60 * 60 * 1000;
+  await getFirestore().collection('restaurantGrants').doc(request.auth.uid).set({ expiresAt: new Date(expiresAt) });
+  return { expiresAt };
+});
 
 function cacheId(target, text) {
   return createHash('sha256').update(target).update('\0').update(text).digest('hex');

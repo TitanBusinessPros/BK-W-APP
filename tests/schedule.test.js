@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STARTER_TASKS, isDue, moveDate, localDate, parseDate, progress, validateTask, completionId, visibleTasks } from '../src/schedule.js';
-import { verifyAppPassword, verifyDeletionCode } from '../src/deletion.js';
+import { verifyDeletionCode } from '../src/deletion.js';
 import { validateProblem, visibleProblems } from '../src/problems.js';
 import { countWords, validateTopic, PLAN_WORD_LIMIT } from '../src/topics.js';
 
@@ -66,15 +66,8 @@ test('edited starter routines replace their defaults without appearing twice', (
 
 test('deletion code must match exactly; an empty or incorrect code fails', async () => {
   assert.equal(await verifyDeletionCode('2442'), true);
-  for (const value of ['', 'wrong', '#Br549', ' 2442', '2442 ', undefined]) {
+  for (const value of ['', 'wrong', 'not-the-deletion-code', ' 2442', '2442 ', undefined]) {
     assert.equal(await verifyDeletionCode(value), false);
-  }
-});
-
-test('website entry uses its own exact password', async () => {
-  assert.equal(await verifyAppPassword('#Br549'), true);
-  for (const value of ['', '2442', '#br549', ' #Br549', '#Br549 ', undefined]) {
-    assert.equal(await verifyAppPassword(value), false);
   }
 });
 

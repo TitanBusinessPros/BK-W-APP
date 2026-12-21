@@ -1,5 +1,5 @@
 import { auth, watchAccount, signInWithGoogle, logOut, authErrorMessage } from './auth.js';
-import { verifyAppPassword } from './deletion.js';
+import { grantRestaurantAccess } from './restaurant-access.js';
 import { t, getLanguage, setLanguage } from './i18n.js';
 import { icon, googleIcon, escape } from './view.js';
 import { APP_NAME } from './branding.js';
@@ -52,10 +52,12 @@ function renderGate() {
     busy = true; message = '';
     renderGate();
     try {
-      if (!await verifyAppPassword(value)) { message = 'Incorrect password. Try again.'; return; }
+      const expiresAt = await grantRestaurantAccess(value);
       if (auth.currentUser?.uid !== user.uid) return;
-      try { sessionStorage.setItem(permitKey, JSON.stringify({ uid: user.uid, signInTime: user.metadata.lastSignInTime, until: Date.now() + 12 * 60 * 60 * 1000 })); } catch { /* This tab can still open without session storage. */ }
+      try { sessionStorage.setItem(permitKey, JSON.stringify({ uid: user.uid, signInTime: user.metadata.lastSignInTime, until: expiresAt - 60_000 })); } catch { /* This tab can still open without session storage. */ }
       await enterApp();
+    } catch (error) {
+      message = error.code === 'functions/permission-denied' ? 'Incorrect password. Try again.' : 'Restaurant access is unavailable. Please try again.';
     } finally {
       busy = false;
       if (!mounted) { renderGate(); root.querySelector('[name="password"]')?.focus(); }

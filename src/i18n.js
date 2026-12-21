@@ -261,6 +261,7 @@ const spanish = {
   'Editor': 'Editor',
   'View only': 'Solo lectura',
   'Only the restaurant owner can make changes.': 'Solo el propietario del restaurante puede hacer cambios.',
+  'Restaurant access is unavailable. Please try again.': 'El acceso al restaurante no está disponible. Inténtalo de nuevo.',
   'Sign out': 'Cerrar sesión',
   'Device checklist': 'Lista de este dispositivo',
   'Connecting…': 'Conectando…',
