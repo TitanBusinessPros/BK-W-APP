@@ -1,7 +1,9 @@
 import { test, expect } from './fixtures.js';
+import { authorizeAdd } from '../support/login.js';
 
 async function addHourly(page, title = 'Hourly entrance check') {
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
+  await authorizeAdd(page);
   await page.getByLabel('Task name').fill(title);
   await page.getByLabel('Repeats', { exact: true }).selectOption('hourly');
   await page.getByRole('button', { name: 'Add to schedule' }).click();
@@ -20,6 +22,7 @@ test('language toggle translates the UI and starter tasks, preserves work, and p
   await expect(page.locator('#progress-description')).toHaveText('1 de 11 tareas completadas');
   await expect(page.locator('#save-status')).toContainText('Guardado en tu cuenta de Google');
   await page.getByRole('button', { name: 'Agregar tarea', exact: true }).click();
+  await authorizeAdd(page);
   await page.getByLabel('Nombre de la tarea').fill('Revisar las ventanas');
   await page.getByLabel('Se repite', { exact: true }).selectOption('hourly');
   await expect(page.getByLabel('Se repite', { exact: true }).locator('option:checked')).toHaveText('Cada hora');
@@ -107,6 +110,7 @@ test('Spanish deletion dialog and form fit on screen', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('Código de seguridad incorrecto. Inténtalo de nuevo.');
   await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await page.getByRole('button', { name: 'Agregar tarea', exact: true }).click();
+  await authorizeAdd(page);
   await expect(page.getByLabel('Se repite', { exact: true })).toBeVisible();
   expect(await page.getByRole('dialog').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 });

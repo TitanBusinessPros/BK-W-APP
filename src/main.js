@@ -380,8 +380,11 @@ function setStatus(status) {
 }
 const editCodeDialog = document.querySelector('#edit-code-dialog');
 const editCodeForm = document.querySelector('#edit-code-form');
-function requestEdit(action) {
+function requestEdit(action, mode = 'edit') {
   pendingEdit = action;
+  document.querySelector('#edit-code-title').textContent = t(mode === 'add' ? 'Add item?' : 'Edit item?');
+  document.querySelector('#edit-code-description').textContent = t(mode === 'add' ? 'Enter the security code to add this item. The code is required every time.' : 'Enter the security code to edit this item. The code is required every time.');
+  document.querySelector('#confirm-edit-code').textContent = t(mode === 'add' ? 'Continue to add' : 'Continue to edit');
   editCodeForm.reset();
   editCodeForm.elements.code.removeAttribute('aria-invalid');
   document.querySelector('#edit-code-error').hidden = true;
@@ -689,7 +692,7 @@ function configureTopicForm(editing) {
   updatePlanWordCount();
 }
 topicForm.elements.body.addEventListener('input', updatePlanWordCount);
-for (const [selector, category] of [['#add-topic', 'team-morale'], ['#add-promotion', 'future-promotions'], ['#add-plan', 'restaurant-future-plans']]) document.querySelector(selector).addEventListener('click', () => {
+function openNewTopic(category) {
   topicCategory = category;
   editingTopicId = null;
   topicForm.reset();
@@ -699,6 +702,10 @@ for (const [selector, category] of [['#add-topic', 'team-morale'], ['#add-promot
   configureTopicForm(false);
   topicDialog.showModal();
   topicForm.elements.title.focus();
+}
+for (const [selector, category] of [['#add-topic', 'team-morale'], ['#add-promotion', 'future-promotions'], ['#add-plan', 'restaurant-future-plans']]) document.querySelector(selector).addEventListener('click', () => {
+  if (category === 'restaurant-future-plans') requestEdit(() => openNewTopic(category), 'add');
+  else openNewTopic(category);
 });
 async function openTopicEditor(id) {
   const topic = data.topics[id];
@@ -757,7 +764,7 @@ function openTaskForm() {
   dialog.showModal();
   form.elements.title.focus();
 }
-for (const id of ['add-task', 'add-boh-task']) document.querySelector(`#${id}`).addEventListener('click', openTaskForm);
+for (const id of ['add-task', 'add-boh-task']) document.querySelector(`#${id}`).addEventListener('click', () => requestEdit(openTaskForm, 'add'));
 async function openTaskEditor(id) {
   const task = allTasks().find((item) => item.id === id);
   if (!task) return;

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { authorizeEdit } from '../support/login.js';
+import { authorizeAdd, authorizeEdit } from '../support/login.js';
 
 test('future plans keep 2,000-word comments and category tabs fit without sideways scrolling', async ({ page }) => {
   await page.goto('/#restaurant-future-plans');
@@ -8,6 +8,9 @@ test('future plans keep 2,000-word comments and category tabs fit without sidewa
   expect(await page.locator('.category-tabs').evaluate((tabs) => tabs.scrollWidth <= tabs.clientWidth)).toBe(true);
 
   await page.getByRole('button', { name: 'Add plan', exact: true }).click();
+  await authorizeAdd(page, 'wrong');
+  await expect(page.locator('#topic-dialog')).toBeHidden();
+  await authorizeAdd(page);
   await expect(page.locator('#plan-word-count')).toHaveText('2,000 words left');
   await page.getByLabel('Plan title').fill('Improve the guest experience');
   const body = Array(1999).fill('idea').join(' ');

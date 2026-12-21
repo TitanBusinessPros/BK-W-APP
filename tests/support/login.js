@@ -21,3 +21,5 @@ export async function authorizeEdit(page, code = '2442') {
   await page.locator('#edit-code-form [name="code"]').fill(code);
   await page.locator('#confirm-edit-code').click();
 }
+
+export const authorizeAdd = authorizeEdit;

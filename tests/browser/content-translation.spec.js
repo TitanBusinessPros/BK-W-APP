@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { authorizeEdit } from '../support/login.js';
+import { authorizeAdd, authorizeEdit } from '../support/login.js';
 
 test('Spanish toggle translates saved problems, solutions, goals, and future cleaning tasks', async ({ page }) => {
   const translations = {
@@ -16,6 +16,7 @@ test('Spanish toggle translates saved problems, solutions, goals, and future cle
   });
   await page.goto('/');
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
+  await authorizeAdd(page);
   await page.getByLabel('Task name').fill('Clean the front door');
   await page.getByLabel('Instructions').fill('Wipe the handle.');
   await page.getByRole('button', { name: 'Add to schedule' }).click();

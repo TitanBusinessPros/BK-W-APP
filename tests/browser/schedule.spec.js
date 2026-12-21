@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.js';
+import { authorizeAdd } from '../support/login.js';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -35,6 +36,7 @@ test('weekly routines are visible but only completable on their scheduled day', 
 test('custom task creation, weekly recurrence, escaping, persistence, and deletion', async ({ page }) => {
   const title = '<img src=x onerror=alert(1)> Polish handles';
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
+  await authorizeAdd(page);
   await page.getByLabel('Task name').fill(title);
   await page.getByLabel('Instructions').fill('Use the appropriate cleaning product.');
   await page.getByLabel('Repeats', { exact: true }).selectOption('weekly');

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { authorizeEdit } from '../support/login.js';
+import { authorizeAdd, authorizeEdit } from '../support/login.js';
 
 test('back of house has its own schedule with add, edit, and code-confirmed delete', async ({ page }) => {
   await page.goto('/#back-of-house');
@@ -9,6 +9,9 @@ test('back of house has its own schedule with add, edit, and code-confirmed dele
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
+  await authorizeAdd(page, 'wrong');
+  await expect(page.locator('#task-dialog')).toBeHidden();
+  await authorizeAdd(page);
   await page.getByLabel('Task name').fill('Sanitize prep counters');
   await page.getByLabel('Instructions').fill('Wipe each food prep surface.');
   await page.getByRole('button', { name: 'Add to schedule' }).click();
@@ -27,10 +30,10 @@ test('back of house has its own schedule with add, edit, and code-confirmed dele
   await expect(page.getByRole('checkbox', { name: 'Sanitize all prep counters' })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Back of house' }).click();
   await page.getByRole('button', { name: 'Delete Sanitize all prep counters' }).click();
-  await page.getByLabel('Security code').fill('wrong');
+  await page.locator('#delete-dialog').getByLabel('Security code').fill('wrong');
   await page.getByRole('button', { name: 'Delete task', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Sanitize all prep counters' })).toBeVisible();
-  await page.getByLabel('Security code').fill('2442');
+  await page.locator('#delete-dialog').getByLabel('Security code').fill('2442');
   await page.getByRole('button', { name: 'Delete task', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Sanitize all prep counters' })).toHaveCount(0);
 });
