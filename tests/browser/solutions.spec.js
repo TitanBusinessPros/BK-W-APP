@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.js';
+import { authorizeEdit } from '../support/login.js';
 
 async function createProblem(page) {
   await page.goto('/#problems');
@@ -11,6 +12,7 @@ async function createProblem(page) {
 test('solutions can be saved, edited, resolved, and reopened without deleting the problem', async ({ page }) => {
   await createProblem(page);
   await page.getByRole('button', { name: 'Add solution for Loose entrance handle', exact: true }).click();
+  await authorizeEdit(page);
   await page.getByLabel('Solution', { exact: true }).fill('Tighten the screws and check the latch. <img src=x>');
   await page.getByLabel('Mark this problem as resolved', { exact: true }).check();
   await page.getByRole('button', { name: 'Save solution', exact: true }).click();
@@ -21,6 +23,7 @@ test('solutions can be saved, edited, resolved, and reopened without deleting th
   await page.reload();
   await expect(page.locator('.problem-status')).toHaveText('Resolved');
   await page.getByRole('button', { name: 'Edit solution for Loose entrance handle', exact: true }).click();
+  await authorizeEdit(page);
   await page.getByLabel('Solution', { exact: true }).fill('Order a replacement latch.');
   await page.getByLabel('Mark this problem as resolved', { exact: true }).uncheck();
   await page.getByRole('button', { name: 'Save solution', exact: true }).click();
@@ -31,6 +34,7 @@ test('solutions can be saved, edited, resolved, and reopened without deleting th
 test('a resolved problem needs a solution, and cancellation leaves the original unchanged', async ({ page }) => {
   await createProblem(page);
   await page.getByRole('button', { name: 'Add solution for Loose entrance handle', exact: true }).click();
+  await authorizeEdit(page);
   await page.getByLabel('Mark this problem as resolved', { exact: true }).check();
   await page.getByRole('button', { name: 'Save solution', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText('Add a solution before marking this problem resolved.');

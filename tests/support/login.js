@@ -16,3 +16,8 @@ export async function openTestWorkspace(page, email) {
   await expect(page.locator('.category-tabs')).toBeVisible();
   return uid;
 }
+
+export async function authorizeEdit(page, code = '2442') {
+  await page.locator('#edit-code-form [name="code"]').fill(code);
+  await page.locator('#confirm-edit-code').click();
+}

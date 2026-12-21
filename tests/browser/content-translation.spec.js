@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.js';
+import { authorizeEdit } from '../support/login.js';
 
 test('Spanish toggle translates saved problems, solutions, goals, and future cleaning tasks', async ({ page }) => {
   const translations = {
@@ -27,6 +28,7 @@ test('Spanish toggle translates saved problems, solutions, goals, and future cle
   await page.getByRole('button', { name: 'Add to problems' }).click();
   await page.getByRole('button', { name: 'Dismiss notification' }).click();
   await page.getByRole('button', { name: 'Add solution' }).click();
+  await authorizeEdit(page);
   await page.getByLabel('Solution', { exact: true }).fill('Tighten the screws.');
   await page.getByRole('button', { name: 'Save solution' }).click();
   await page.getByRole('button', { name: 'Dismiss notification' }).click();

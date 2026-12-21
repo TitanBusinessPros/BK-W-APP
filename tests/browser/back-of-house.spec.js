@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.js';
+import { authorizeEdit } from '../support/login.js';
 
 test('back of house has its own schedule with add, edit, and code-confirmed delete', async ({ page }) => {
   await page.goto('/#back-of-house');
@@ -14,6 +15,7 @@ test('back of house has its own schedule with add, edit, and code-confirmed dele
   await expect(page.getByRole('checkbox', { name: 'Sanitize prep counters' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Edit task: Sanitize prep counters' }).click();
+  await authorizeEdit(page);
   await page.getByLabel('Task name').fill('Sanitize all prep counters');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByRole('checkbox', { name: 'Sanitize all prep counters' })).toBeVisible();

@@ -8,6 +8,7 @@ import { CATEGORIES, categoryFromHash } from './categories.js';
 import { icon, googleIcon, escape, pageTemplate } from './view.js';
 import { createContentTranslator } from './content-translation.js';
 import { APP_NAME } from './branding.js';
+import { verifyDeletionCode } from './deletion.js';
 import './style.css';
 
 let selectedDate = localDate();
@@ -27,6 +28,7 @@ let lastHour = selectedHour;
 let notificationMessage = '';
 let deletionError = '';
 let pendingDeletion = null;
+let pendingEdit = null;
 let taskError = '';
 let problemError = '';
 let solutionError = '';
@@ -44,7 +46,7 @@ let scheduleArea = currentCategory.id === 'back-of-house' ? 'back-of-house' : 'd
 document.querySelector('#app').innerHTML = pageTemplate(selectedDate);
 const translateTemplate = bindTranslations(document.querySelector('#app'));
 const attribution = `<a class="translation-attribution" href="https://translate.google.com/" target="_blank" rel="noopener noreferrer" aria-label="Traducciones automáticas con Google Translate"><img src="${import.meta.env.BASE_URL}art/google-translate-attribution.png" alt="Powered by Google Translate" width="176" height="16"></a>`;
-for (const dialog of document.querySelectorAll('#delete-dialog, #problem-dialog, #goal-dialog, #topic-dialog, #solution-dialog, #task-dialog')) {
+for (const dialog of document.querySelectorAll('#delete-dialog, #edit-code-dialog, #problem-dialog, #goal-dialog, #topic-dialog, #solution-dialog, #task-dialog')) {
   dialog.querySelector('.dialog-heading').insertAdjacentHTML('afterend', attribution.replace('class="translation-attribution"', 'class="translation-attribution dialog-attribution" data-translation-attribution hidden'));
 }
 document.querySelector('.page-footer').insertAdjacentHTML('beforeend', '<details id="translation-notice" hidden><summary>Sobre las traducciones</summary><p>Algunas traducciones son automáticas y usan Google Translate. Google no garantiza su exactitud, fiabilidad ni idoneidad. Revisa el texto original si necesitas confirmar un detalle.</p><a href="https://translate.google.com/" target="_blank" rel="noopener noreferrer">Google Translate</a><details><summary>Aviso legal en inglés</summary><p lang="en">THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.</p></details></details>');
@@ -352,6 +354,38 @@ function setStatus(status) {
   });
   renderSchedule();
 }
+const editCodeDialog = document.querySelector('#edit-code-dialog');
+const editCodeForm = document.querySelector('#edit-code-form');
+function requestEdit(action) {
+  pendingEdit = action;
+  editCodeForm.reset();
+  editCodeForm.elements.code.removeAttribute('aria-invalid');
+  document.querySelector('#edit-code-error').hidden = true;
+  editCodeDialog.showModal();
+  editCodeForm.elements.code.focus();
+}
+for (const id of ['close-edit-code', 'cancel-edit-code']) document.querySelector(`#${id}`).addEventListener('click', () => editCodeDialog.close());
+editCodeDialog.addEventListener('close', () => { pendingEdit = null; editCodeForm.reset(); });
+editCodeForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = document.querySelector('#confirm-edit-code');
+  if (!pendingEdit || button.disabled) return;
+  button.disabled = true;
+  try {
+    if (!await verifyDeletionCode(editCodeForm.elements.code.value)) {
+      const error = document.querySelector('#edit-code-error');
+      error.textContent = t('Incorrect security code. Try again.');
+      error.hidden = false;
+      editCodeForm.elements.code.value = '';
+      editCodeForm.elements.code.setAttribute('aria-invalid', 'true');
+      editCodeForm.elements.code.focus();
+      return;
+    }
+    const action = pendingEdit;
+    editCodeDialog.close();
+    await action();
+  } finally { button.disabled = false; }
+});
 document.querySelectorAll('[data-status]').forEach((button) => button.addEventListener('click', () => setStatus(button.dataset.status)));
 document.querySelector('#search').addEventListener('input', (event) => { search = event.target.value; renderSchedule(); });
 document.querySelector('#tasks').addEventListener('change', (event) => {
@@ -365,7 +399,7 @@ document.querySelector('#tasks').addEventListener('change', (event) => {
 });
 document.querySelector('#tasks').addEventListener('click', (event) => {
   const editButton = event.target.closest('[data-edit-task]');
-  if (editButton) { openTaskEditor(editButton.dataset.editTask); return; }
+  if (editButton) { requestEdit(() => openTaskEditor(editButton.dataset.editTask)); return; }
   const button = event.target.closest('[data-delete]');
   if (!button) return;
   const task = allTasks().find((item) => item.id === button.dataset.delete);
@@ -375,9 +409,9 @@ document.querySelector('#tasks').addEventListener('click', (event) => {
 
 document.querySelector('#problems-list').addEventListener('click', (event) => {
   const solutionButton = event.target.closest('[data-solution]');
-  if (solutionButton) { openSolution('problem', solutionButton.dataset.solution); return; }
+  if (solutionButton) { requestEdit(() => openSolution('problem', solutionButton.dataset.solution)); return; }
   const editButton = event.target.closest('[data-edit-problem]');
-  if (editButton) { openProblemEditor(editButton.dataset.editProblem); return; }
+  if (editButton) { requestEdit(() => openProblemEditor(editButton.dataset.editProblem)); return; }
   const button = event.target.closest('[data-delete-problem]');
   if (!button) return;
   const problem = visibleProblems(data.problems).find((item) => item.id === button.dataset.deleteProblem);
@@ -386,9 +420,9 @@ document.querySelector('#problems-list').addEventListener('click', (event) => {
 
 document.querySelector('#goals-list').addEventListener('click', (event) => {
   const solutionButton = event.target.closest('[data-solution]');
-  if (solutionButton) { openSolution('goal', solutionButton.dataset.solution); return; }
+  if (solutionButton) { requestEdit(() => openSolution('goal', solutionButton.dataset.solution)); return; }
   const editButton = event.target.closest('[data-edit-goal]');
-  if (editButton) { openGoalEditor(editButton.dataset.editGoal); return; }
+  if (editButton) { requestEdit(() => openGoalEditor(editButton.dataset.editGoal)); return; }
   const deleteButton = event.target.closest('[data-delete-goal]');
   if (!deleteButton) return;
   const goal = visibleProblems(data.goals).find((item) => item.id === deleteButton.dataset.deleteGoal);
@@ -397,7 +431,7 @@ document.querySelector('#goals-list').addEventListener('click', (event) => {
 
 for (const selector of ['#topics-list', '#promotions-list']) document.querySelector(selector).addEventListener('click', (event) => {
   const editButton = event.target.closest('[data-edit-topic]');
-  if (editButton) { openTopicEditor(editButton.dataset.editTopic); return; }
+  if (editButton) { requestEdit(() => openTopicEditor(editButton.dataset.editTopic)); return; }
   const deleteButton = event.target.closest('[data-delete-topic]');
   if (!deleteButton) return;
   const topic = visibleTopics(data.topics).find((item) => item.id === deleteButton.dataset.deleteTopic);

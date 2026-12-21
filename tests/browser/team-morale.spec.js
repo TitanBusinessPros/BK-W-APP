@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures.js';
+import { authorizeEdit } from '../support/login.js';
 
 test('team morale topics support paragraphs, editing, and code-confirmed deletion', async ({ page }) => {
   await page.goto('/#team-morale');
@@ -15,6 +16,7 @@ test('team morale topics support paragraphs, editing, and code-confirmed deletio
   expect(await page.locator('.topic-body').textContent()).toBe(body);
 
   await page.getByRole('button', { name: 'Edit topic: Recognize great teamwork' }).click();
+  await authorizeEdit(page);
   await page.getByLabel('Topic title').fill('Celebrate great teamwork');
   await page.getByLabel('Topic details').fill(`${body}\n\nShare a thank-you at the next meeting.`);
   await page.getByRole('button', { name: 'Save changes' }).click();
