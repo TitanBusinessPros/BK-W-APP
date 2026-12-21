@@ -55,7 +55,7 @@ test('category tabs work with the keyboard and preserve Spanish labels', async (
   await expect(problems).toBeFocused();
   await expect(problems).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#current-category')).toHaveText('Problemas actuales conocidos');
-  await expect(page).toHaveTitle('Problemas actuales conocidos · BK-W-APP');
+  await expect(page).toHaveTitle('Problemas actuales conocidos · General Managment Restaurant Helper 1.0');
   await page.getByRole('button', { name: 'Agregar problema', exact: true }).click();
   await page.getByLabel('Nombre del problema', { exact: true }).fill('Manija suelta');
   await page.getByRole('button', { name: 'Agregar a problemas', exact: true }).click();

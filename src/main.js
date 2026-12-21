@@ -7,6 +7,7 @@ import { visibleTopics } from './topics.js';
 import { CATEGORIES, categoryFromHash } from './categories.js';
 import { icon, googleIcon, escape, pageTemplate } from './view.js';
 import { createContentTranslator } from './content-translation.js';
+import { APP_NAME } from './branding.js';
 import './style.css';
 
 let selectedDate = localDate();
@@ -57,7 +58,7 @@ const contentTranslator = createContentTranslator(user.uid, () => {
 
 function updateLanguage() {
   document.documentElement.lang = getLanguage();
-  document.title = `${t('Dining room')} · BK-W-APP`;
+  document.title = `${t('Dining room')} · ${APP_NAME}`;
   auth.languageCode = getLanguage();
   translateTemplate();
   document.querySelector('#task-dialog .eyebrow').textContent = t(scheduleArea === 'back-of-house' ? 'BACK OF HOUSE' : 'DINING ROOM');
@@ -103,7 +104,7 @@ function renderCategory() {
     document.querySelector(`#${scheduleArea}-schedule-host`).appendChild(document.querySelector('#shared-schedule'));
     renderSchedule();
   }
-  document.title = `${t(currentCategory.label)} · BK-W-APP`;
+  document.title = `${t(currentCategory.label)} · ${APP_NAME}`;
 }
 
 function navigateCategory(id) {

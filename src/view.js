@@ -1,6 +1,7 @@
 import { PHASES, WEEKDAYS } from './schedule.js';
 import { CATEGORIES } from './categories.js';
 import { FOOD_ART } from './food-art.js';
+import { APP_NAME } from './branding.js';
 
 const paths = {
   sparkles: '<path d="m12 3 2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/><path d="m20 2 .5 1.5L22 4l-1.5.5L20 6l-.5-1.5L18 4l1.5-.5L20 2Z"/>',
@@ -29,12 +30,12 @@ export const escape = (value = '') => String(value).replace(/[&<>"']/g, (char) =
 export function pageTemplate(date) {
   return `
   <aside class="sidebar">
-    <a class="brand" href="#" aria-label="BK-W-APP home"><span class="brand-mark">${icon('sparkles')}</span><span>BK-W<span class="brand-app">CLEANING APP</span></span></a>
+    <a class="brand" href="#" aria-label="${APP_NAME} home"><span class="brand-mark">${icon('sparkles')}</span><span class="brand-name">${APP_NAME}</span></a>
     <div class="workspace"><span class="workspace-icon">${icon('coffee')}</span><span><strong>Restaurant workspace</strong><small>The details make the difference.</small></span></div>
     <p class="nav-label">WORKSPACE</p>
     <nav aria-label="Workspace">${CATEGORIES.map((category) => `<a class="nav-item" href="#${category.id}" data-category-link="${category.id}" aria-label="${category.label}">${icon(category.icon)} <span>${category.label}</span></a>`).join('')}</nav>
     <div class="sidebar-note">${icon('leaf')}<p>A little care.<br><strong>A better every day.</strong></p><span>Keep your space guest-ready,<br>one task at a time.</span></div>
-    <div class="sidebar-footer"><span class="connection-dot"></span> BK-W-APP <span>v0.1</span></div>
+    <div class="sidebar-footer"><span class="connection-dot"></span> ${APP_NAME}</div>
   </aside>
   <div class="main-shell">
     <header class="topbar"><div class="breadcrumb">Workspace ${icon('chevron')} <strong id="current-category">Dining room</strong></div><div class="topbar-actions"><div class="language-toggle" role="group" aria-label="English / Español"><button type="button" data-language="en" lang="en" aria-pressed="true">English</button><button type="button" data-language="es" lang="es" aria-pressed="false">Español</button></div><div id="account" class="account"></div></div></header>
@@ -85,7 +86,7 @@ export function pageTemplate(date) {
       </section>
       </div>
     </main>
-    <footer class="page-footer"><span>BK-W-APP <span class="footer-divider">/</span> A cleaner space. A better service.</span><button class="text-button" id="sync-retry" hidden>Retry account sync</button></footer>
+    <footer class="page-footer"><span>${APP_NAME} <span class="footer-divider">/</span> A cleaner space. A better service.</span><button class="text-button" id="sync-retry" hidden>Retry account sync</button></footer>
   </div>
   <div id="notification" class="notification" role="status" hidden><span></span><button class="icon-button" aria-label="Dismiss notification">${icon('close')}</button></div>
   <dialog id="delete-dialog" aria-labelledby="delete-dialog-title"><form id="delete-form"><div class="dialog-heading"><h2 id="delete-dialog-title">Delete task?</h2><button type="button" class="icon-button" id="close-delete" aria-label="Close delete confirmation">${icon('close')}</button></div><p id="delete-task-name"></p><p class="muted" id="delete-description">Enter the security code to remove this task from the schedule. The code is required every time.</p><label>Security code<input id="delete-code" name="code" type="password" required autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="delete-error"></label><p id="delete-error" role="alert" hidden></p><div class="dialog-actions"><button type="button" class="button" id="cancel-delete">Cancel</button><button type="submit" class="button danger" id="confirm-delete">${icon('trash')} Delete task</button></div></form></dialog>
