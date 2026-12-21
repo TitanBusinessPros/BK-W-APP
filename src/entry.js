@@ -1,5 +1,5 @@
 import { auth, watchAccount, signInWithGoogle, logOut, authErrorMessage } from './auth.js';
-import { verifyDeletionCode as verifyAppPassword } from './deletion.js';
+import { verifyAppPassword } from './deletion.js';
 import { t, getLanguage, setLanguage } from './i18n.js';
 import { icon, googleIcon, escape } from './view.js';
 import './style.css';
