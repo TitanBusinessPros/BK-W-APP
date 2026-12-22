@@ -90,7 +90,7 @@ test('Firestore rules enforce ownership and validate solution updates',async({pa
  for(const invalid of [{solution:{stringValue:'x'.repeat(1001)}},{solution:{stringValue:''}},{status:{stringValue:'invalid'}}]) expect((await request.patch(`${base}/users/${uid}/problems/handle`,{headers,data:{fields:{...problem.fields,...invalid}}})).status()).toBe(403);
 });
 
-test('imports existing browser problems into the shared workspace', async ({page, browser}) => {
+test('recovers earlier posts after a failed first import and shares every category', async ({page, browser}) => {
  await page.goto('/');
  await signIn(page, 'titanbusinesspros@gmail.com');
  const title = `Existing problem ${Date.now()}`;
@@ -98,11 +98,20 @@ test('imports existing browser problems into the shared workspace', async ({page
    const {auth} = await import('/src/auth.js');
    const uid = auth.currentUser.uid;
    const id = crypto.randomUUID();
+   const goalId = crypto.randomUUID();
+   const topicId = crypto.randomUUID();
+   const taskId = crypto.randomUUID();
+   const {localDate} = await import('/src/schedule.js');
+   const today = localDate();
    localStorage.setItem(`bk-w-app:cleaning:v1:${uid}`, JSON.stringify({
-     tasks: {}, problems: {[id]: {id, title, description: '', reportedAt: Date.now(), reportedBy: 'Original browser'}},
-     goals: {}, topics: {}, completions: {}, pending: {},
+     tasks: {[taskId]: {id: taskId, title: `${title} task`, description: '', phase: 'opening', minutes: 5, frequency: 'daily', weekday: 0, startsOn: '2020-01-01', area: 'dining-room', assignedTo: '', custom: true}},
+     problems: {[id]: {id, title, description: '', reportedAt: Date.now(), reportedBy: 'Original browser'}},
+     goals: {[goalId]: {id: goalId, title: `${title} goal`, description: '', reportedAt: Date.now(), reportedBy: 'Original browser'}},
+     topics: {[topicId]: {id: topicId, title: `${title} morale`, body: 'Shared with the team', createdAt: Date.now(), category: 'team-morale'}},
+     completions: {[today]: {[taskId]: {completed: true, completedAt: Date.now(), completedBy: 'Original browser'}}}, pending: {},
    }));
-   localStorage.removeItem(`bk-w-app:shared-imported:v1:${uid}`);
+   localStorage.setItem(`bk-w-app:shared-imported:v1:${uid}`, '1');
+   localStorage.removeItem(`bk-w-app:shared-imported:v2:${uid}`);
  }, title);
  await page.reload();
  await expect(page.locator('#save-status')).toContainText('Saved to the restaurant workspace');
@@ -113,7 +122,14 @@ test('imports existing browser problems into the shared workspace', async ({page
    const other = await otherContext.newPage();
    await other.goto('/#problems');
    await signIn(other, `viewer-${Date.now()}@example.test`, 'Other Cleaner');
+   await other.getByRole('tab',{name:'Dining room',exact:true}).click();
+   await expect(other.getByRole('checkbox',{name:`${title} task`,exact:true})).toBeChecked();
+   await other.getByRole('tab',{name:'Current known problems',exact:true}).click();
    await expect(other.getByRole('heading',{name:title,exact:true})).toBeVisible();
+   await other.getByRole('tab',{name:'Customer Service Goals',exact:true}).click();
+   await expect(other.getByRole('heading',{name:`${title} goal`,exact:true})).toBeVisible();
+   await other.getByRole('tab',{name:'Team Morale',exact:true}).click();
+   await expect(other.getByRole('heading',{name:`${title} morale`,exact:true})).toBeVisible();
  } finally { await otherContext.close(); }
 });
 

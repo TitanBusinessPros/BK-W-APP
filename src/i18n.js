@@ -295,6 +295,8 @@ const spanish = {
   'Account sync is unavailable. Keep this page open to retain your changes.': 'No se puede sincronizar. Mantén esta página abierta para conservar los cambios.',
   'Saved to your Google account': 'Guardado en tu cuenta de Google',
   'Saved to the restaurant workspace': 'Guardado en el espacio del restaurante',
+  'Uploading earlier posts to the restaurant workspace…': 'Subiendo publicaciones anteriores al espacio del restaurante…',
+  'Posts are only on this device. Restaurant sync failed; use Retry sync.': 'Las publicaciones están solo en este dispositivo. Falló la sincronización del restaurante; usa Reintentar sincronización.',
   'Signed in to the shared restaurant workspace.': 'Sesión iniciada en el espacio compartido del restaurante.',
   'Signed out.': 'Sesión cerrada.',
   'Saving to your account…': 'Guardando en tu cuenta…',

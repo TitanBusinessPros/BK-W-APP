@@ -1,4 +1,4 @@
-import { getFirestore, connectFirestoreEmulator, collection, doc, onSnapshot, setDoc, deleteDoc } from 'firebase/firestore';
+import { getFirestore, connectFirestoreEmulator, collection, doc, getDocsFromServer, onSnapshot, setDoc, deleteDoc } from 'firebase/firestore';
 import { app, useEmulators } from './firebase.js';
 import { validateTask, visibleTasks } from './schedule.js';
 import { verifyDeletionCode } from './deletion.js';
@@ -29,6 +29,9 @@ export function createStore({ storage, onChange, onStatus }) {
   let loaded = new Set();
   let subscription = 0;
   let syncTimeout;
+  let migrationSource = null;
+  let migrationDone = true;
+  let migrationRunning = false;
 
   // Access to localStorage itself can throw in a restricted browser.
   if (!storage) {
@@ -51,9 +54,15 @@ export function createStore({ storage, onChange, onStatus }) {
 
   function syncError() {
     blocked = true;
-    onStatus('local', localAvailable
-      ? 'Saved on this device. Account sync is unavailable; check your connection or Firebase setup.'
+    onStatus('error', localAvailable
+      ? 'Posts are only on this device. Restaurant sync failed; use Retry sync.'
       : 'Account sync and device storage are unavailable. Keep this page open to retain your changes.');
+  }
+
+  function reportSynced() {
+    if (migrationDone && !Object.keys(state.pending).length && loaded.size === SYNC_COLLECTIONS) {
+      onStatus('synced', 'Saved to the restaurant workspace');
+    }
   }
 
   function emit() { onChange(state); }
@@ -96,16 +105,26 @@ export function createStore({ storage, onChange, onStatus }) {
             else items[id] = mutation.data;
           }
         }
+        if (editor && !migrationDone) {
+          for (const [localPath, record] of migrationSource || []) {
+            const prefix = `${name}/`;
+            if (localPath.startsWith(prefix)) {
+              const id = localPath.slice(prefix.length);
+              if (!Object.hasOwn(items, id)) items[id] = record;
+            }
+          }
+        }
         apply(items);
         loaded.add(name);
         persist();
         emit();
-        if (!Object.keys(state.pending).length && loaded.size === SYNC_COLLECTIONS) onStatus('synced', 'Saved to the restaurant workspace');
+        reportSynced();
       }, () => {
         if (generation === ownGeneration && subscription === ownSubscription) syncError();
       }));
     }
     void flush();
+    void migrateLegacyAccount(ownGeneration);
   }
 
   function remotePath(path) {
@@ -128,9 +147,7 @@ export function createStore({ storage, onChange, onStatus }) {
         if (state.pending[path]?.id === mutation.id) delete state.pending[path];
         persist();
       }
-      if (generation === ownGeneration && !Object.keys(state.pending).length && loaded.size === SYNC_COLLECTIONS) {
-        onStatus('synced', 'Saved to the restaurant workspace');
-      }
+      if (generation === ownGeneration) reportSynced();
     } catch {
       if (generation === ownGeneration) syncError();
     } finally {
@@ -150,33 +167,60 @@ export function createStore({ storage, onChange, onStatus }) {
     else reportLocal();
   }
 
-  function importLegacyAccount() {
-    if (!editor) return;
-    const marker = `bk-w-app:shared-imported:v1:${uid}`;
-    try {
-      if (storage.getItem(marker)) return;
-      const old = JSON.parse(storage.getItem(`bk-w-app:cleaning:v1:${uid}`) || 'null');
-      if (old && typeof old === 'object') {
-        for (const [name, path] of [['tasks', 'tasks'], ['problems', 'problems'], ['goals', 'goals'], ['topics', 'topics']]) {
-          for (const [id, record] of Object.entries(old[name] || {})) {
-            if (!record || typeof record !== 'object') continue;
-            state[name][id] = record;
-            state.pending[`${path}/${id}`] = { id: crypto.randomUUID(), data: record };
-          }
-        }
-        for (const [day, records] of Object.entries(old.completions || {})) {
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
-          state.completions[day] ??= {};
-          for (const [id, record] of Object.entries(records || {})) {
-            if (!record || typeof record !== 'object') continue;
-            state.completions[day][id] = record;
-            state.pending[`days/${day}/completions/${id}`] = { id: crypto.randomUUID(), data: record };
-          }
+  function recordsToImport(cached, old) {
+    const records = new Map();
+    for (const source of [old, cached]) {
+      if (!source || typeof source !== 'object') continue;
+      for (const name of ['tasks', 'problems', 'goals', 'topics']) {
+        for (const [id, record] of Object.entries(source[name] || {})) {
+          if (record && typeof record === 'object') records.set(`${name}/${id}`, record);
         }
       }
-      persist();
-      if (localAvailable) storage.setItem(marker, '1');
-    } catch { /* Retain the old cache and try again next time. */ }
+      for (const [day, completions] of Object.entries(source.completions || {})) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+        for (const [id, record] of Object.entries(completions || {})) {
+          if (record && typeof record === 'object') records.set(`days/${day}/completions/${id}`, record);
+        }
+      }
+    }
+    return records;
+  }
+
+  async function migrateLegacyAccount(ownGeneration) {
+    if (migrationDone || migrationRunning || !editor || !migrationSource?.size || blocked) return;
+    migrationRunning = true;
+    onStatus('syncing', 'Uploading earlier posts to the restaurant workspace…');
+    try {
+      const paths = new Map();
+      for (const path of migrationSource.keys()) {
+        const collectionPath = remotePath(path).slice(0, remotePath(path).lastIndexOf('/'));
+        if (!paths.has(collectionPath)) paths.set(collectionPath, new Set());
+        paths.get(collectionPath).add(path);
+      }
+      for (const [collectionPath, localPaths] of paths) {
+        const snapshot = await getDocsFromServer(collection(db, collectionPath));
+        if (generation !== ownGeneration) return;
+        if (blocked) throw new Error('Sync is unavailable.');
+        const serverIds = new Set(snapshot.docs.map((item) => item.id));
+        for (const path of localPaths) {
+          const id = path.slice(path.lastIndexOf('/') + 1);
+          if (serverIds.has(id) || state.pending[path]) continue;
+          await setDoc(doc(db, remotePath(path)), migrationSource.get(path));
+          if (generation !== ownGeneration) return;
+        }
+      }
+      if (generation !== ownGeneration) return;
+      if (blocked) throw new Error('Sync is unavailable.');
+      migrationDone = true;
+      if (!Object.keys(state.pending).length) {
+        try { storage.setItem(`bk-w-app:shared-imported:v2:${uid}`, '1'); } catch { /* Verify again next visit. */ }
+      }
+      reportSynced();
+    } catch {
+      if (generation === ownGeneration) syncError();
+    } finally {
+      migrationRunning = false;
+    }
   }
 
   return {
@@ -197,11 +241,33 @@ export function createStore({ storage, onChange, onStatus }) {
           && typeof cached.completions === 'object' && cached.completions !== null
           && typeof cached.pending === 'object' && cached.pending !== null ? cached : fresh();
       } catch { state = fresh(); }
+      migrationSource = null;
+      migrationDone = true;
+      if (editor) {
+        try {
+          if (!storage.getItem(`bk-w-app:shared-imported:v2:${uid}`)) {
+            const old = JSON.parse(storage.getItem(`bk-w-app:cleaning:v1:${uid}`) || 'null');
+            migrationSource = recordsToImport(state, old);
+            migrationDone = migrationSource.size === 0;
+            if (!migrationDone) {
+              for (const [path, record] of migrationSource) {
+                const parts = path.split('/');
+                if (parts[0] === 'days') {
+                  state.completions[parts[1]] ??= {};
+                  state.completions[parts[1]][parts[3]] ??= record;
+                } else {
+                  state[parts[0]] ??= {};
+                  state[parts[0]][parts[1]] ??= record;
+                }
+              }
+            }
+          }
+        } catch { /* Keep current data available if the old cache cannot be read. */ }
+      }
       // Existing checklists from earlier versions have no problems collection yet.
       if (!state.problems || typeof state.problems !== 'object' || Array.isArray(state.problems)) state.problems = {};
       if (!state.goals || typeof state.goals !== 'object' || Array.isArray(state.goals)) state.goals = {};
       if (!state.topics || typeof state.topics !== 'object' || Array.isArray(state.topics)) state.topics = {};
-      importLegacyAccount();
       persist();
       emit();
       subscribe();
