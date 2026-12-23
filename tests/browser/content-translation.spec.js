@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { authorizeAdd, authorizeEdit } from '../support/login.js';
+import { selectCategory, authorizeAdd, authorizeEdit } from '../support/login.js';
 
 test('Spanish toggle translates saved problems, solutions, goals, and future cleaning tasks', async ({ page }) => {
   const translations = {
@@ -22,7 +22,7 @@ test('Spanish toggle translates saved problems, solutions, goals, and future cle
   await page.getByRole('button', { name: 'Add to schedule' }).click();
   await page.getByRole('button', { name: 'Dismiss notification' }).click();
 
-  await page.getByRole('tab', { name: 'Current known problems' }).click();
+  await selectCategory(page, 'Current known problems');
   await page.getByRole('button', { name: 'Add problem' }).click();
   await authorizeAdd(page);
   await page.getByLabel('Problem name').fill('Broken handle');
@@ -35,7 +35,7 @@ test('Spanish toggle translates saved problems, solutions, goals, and future cle
   await page.getByRole('button', { name: 'Save solution' }).click();
   await page.getByRole('button', { name: 'Dismiss notification' }).click();
 
-  await page.getByRole('tab', { name: 'Customer Service Goals' }).click();
+  await selectCategory(page, 'Customer Service Goals');
   await page.getByRole('button', { name: 'Add goal' }).click();
   await authorizeAdd(page);
   await page.getByLabel('Goal name').fill('Greet every guest');
@@ -44,7 +44,7 @@ test('Spanish toggle translates saved problems, solutions, goals, and future cle
 
   await page.getByRole('button', { name: 'Español', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Saludar a cada cliente' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Problemas actuales conocidos' }).click();
+  await selectCategory(page, 'Problemas actuales conocidos');
   await expect(page.getByRole('heading', { name: 'Manija rota' })).toBeVisible();
   await expect(page.locator('#problems-list')).toContainText('Puerta de entrada.');
   await expect(page.locator('#problems-list')).toContainText('Aprieta los tornillos.');
@@ -52,7 +52,7 @@ test('Spanish toggle translates saved problems, solutions, goals, and future cle
   await expect(page.getByLabel('Nombre del problema')).toHaveValue('Manija rota');
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
   await page.getByRole('button', { name: 'Cerrar aviso' }).click();
-  await page.getByRole('tab', { name: 'Comedor' }).click();
+  await selectCategory(page, 'Comedor');
   await expect(page.getByRole('checkbox', { name: 'Limpiar la puerta principal' })).toBeVisible();
   await expect(page.locator('#tasks')).toContainText('Limpia la manija.');
   await page.getByRole('button', { name: 'Editar tarea: Limpiar la puerta principal' }).click();
@@ -62,6 +62,6 @@ test('Spanish toggle translates saved problems, solutions, goals, and future cle
 
   await page.getByRole('button', { name: 'English', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Clean the front door' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Current known problems' }).click();
+  await selectCategory(page, 'Current known problems');
   await expect(page.getByRole('heading', { name: 'Broken handle' })).toBeVisible();
 });

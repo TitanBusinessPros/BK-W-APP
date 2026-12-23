@@ -8,14 +8,24 @@ export async function openTestWorkspace(page, email) {
   }, email);
   const form = page.locator('#access-password-form');
   await expect(async () => {
-    expect(await form.isVisible() || await page.locator('.category-tabs').isVisible()).toBe(true);
+    expect(await form.isVisible() || await page.locator('#workspace-sidebar').count()).toBeTruthy();
   }).toPass();
   if (await form.isVisible()) {
     await page.getByLabel('Restaurant password', { exact: true }).fill(process.env.TEST_RESTAURANT_PASSWORD);
     await page.getByRole('button', { name: 'Enter app', exact: true }).click();
   }
-  await expect(page.locator('.category-tabs')).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('#workspace-sidebar')).toBeAttached({ timeout: 20000 });
   return uid;
+}
+
+export async function openCategoryNavigation(page) {
+  const trigger = page.locator('.sidebar-open');
+  if (await trigger.isVisible()) await trigger.click();
+}
+
+export async function selectCategory(page, name, options = {}) {
+  await openCategoryNavigation(page);
+  await page.getByRole('tab', { name, ...options }).click();
 }
 
 export async function authorizeEdit(page, code = '2442') {

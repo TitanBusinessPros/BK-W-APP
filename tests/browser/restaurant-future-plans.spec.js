@@ -1,11 +1,14 @@
 import { test, expect } from './fixtures.js';
-import { authorizeAdd, authorizeEdit } from '../support/login.js';
+import { authorizeAdd, authorizeEdit, openCategoryNavigation, selectCategory } from '../support/login.js';
 
-test('future plans keep 2,000-word comments and category tabs fit without sideways scrolling', async ({ page }) => {
+test('future plans keep 2,000-word comments and sidebar categories scroll vertically', async ({ page }) => {
   await page.goto('/#restaurant-future-plans');
+  await openCategoryNavigation(page);
   await expect(page.getByRole('heading', { name: 'Restaurant Future Plans', level: 1 })).toBeVisible();
   await expect(page.getByRole('tab')).toHaveCount(7);
   expect(await page.locator('.category-tabs').evaluate((tabs) => tabs.scrollWidth <= tabs.clientWidth)).toBe(true);
+  expect(await page.locator('.category-tabs').evaluate((tabs) => getComputedStyle(tabs).overflowY)).toBe('auto');
+  if (await page.locator('.sidebar-close').isVisible()) await page.locator('.sidebar-close').click();
 
   await page.getByRole('button', { name: 'Add plan', exact: true }).click();
   await authorizeAdd(page, 'wrong');
@@ -27,9 +30,9 @@ test('future plans keep 2,000-word comments and category tabs fit without sidewa
   await expect(page.locator('#plans-list .topic-body')).toContainText('idea final');
   await page.reload();
   await expect(page.locator('#plans-list')).toContainText('Improve the guest experience');
-  await page.getByRole('tab', { name: 'Future Promotions' }).click();
+  await selectCategory(page, 'Future Promotions');
   await expect(page.locator('#promotions-list')).not.toContainText('Improve the guest experience');
-  await page.getByRole('tab', { name: 'Restaurant Future Plans' }).click();
+  await selectCategory(page, 'Restaurant Future Plans');
   await page.getByRole('button', { name: 'Edit topic: Improve the guest experience' }).click();
   await authorizeEdit(page);
   await expect(page.locator('#plan-word-count')).toHaveText('0 words left');

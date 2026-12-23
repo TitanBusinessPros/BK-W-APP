@@ -94,17 +94,17 @@ function renderCategory() {
   document.querySelectorAll('[data-category-panel]').forEach((panel) => {
     panel.hidden = panel.dataset.categoryPanel !== currentCategory.id;
   });
-  document.querySelectorAll('[data-category]').forEach((tab) => {
-    const active = tab.dataset.category === currentCategory.id;
-    tab.setAttribute('aria-selected', active);
-    tab.tabIndex = active ? 0 : -1;
-  });
   document.querySelectorAll('[data-category-link]').forEach((link) => {
     const active = link.dataset.categoryLink === currentCategory.id;
     link.classList.toggle('active', active);
+    link.setAttribute('aria-selected', active);
+    link.tabIndex = active ? 0 : -1;
     if (active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
+  if (window.innerWidth > 850 || document.querySelector('.sidebar').classList.contains('open')) {
+    document.querySelector('.nav-item.active')?.scrollIntoView({ block: 'nearest' });
+  }
   document.querySelector('#current-category').textContent = t(currentCategory.label);
   if (['dining-room', 'back-of-house'].includes(currentCategory.id)) {
     scheduleArea = currentCategory.id;
@@ -128,18 +128,38 @@ function syncCategoryFromURL() {
 }
 window.addEventListener('popstate', syncCategoryFromURL);
 window.addEventListener('hashchange', syncCategoryFromURL);
-document.querySelectorAll('[data-category]').forEach((tab) => tab.addEventListener('click', () => navigateCategory(tab.dataset.category)));
+const sidebar = document.querySelector('#workspace-sidebar');
+const sidebarOpen = document.querySelector('.sidebar-open');
+const sidebarClose = document.querySelector('.sidebar-close');
+const sidebarBackdrop = document.querySelector('.sidebar-backdrop');
+const compactNavigation = window.matchMedia('(max-width: 850px)');
+function setSidebarOpen(open, restoreFocus = false) {
+  const visible = open && compactNavigation.matches;
+  sidebar.classList.toggle('open', visible);
+  sidebarBackdrop.hidden = !visible;
+  sidebarOpen.setAttribute('aria-expanded', visible);
+  if (visible) sidebarClose.focus();
+  else if (restoreFocus && compactNavigation.matches) sidebarOpen.focus();
+}
+sidebarOpen.addEventListener('click', () => setSidebarOpen(true));
+sidebarClose.addEventListener('click', () => setSidebarOpen(false, true));
+sidebarBackdrop.addEventListener('click', () => setSidebarOpen(false, true));
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && sidebar.classList.contains('open')) setSidebarOpen(false, true);
+});
+compactNavigation.addEventListener('change', () => setSidebarOpen(false));
 document.querySelectorAll('[data-category-link]').forEach((link) => link.addEventListener('click', (event) => {
   event.preventDefault();
   navigateCategory(link.dataset.categoryLink);
+  if (compactNavigation.matches) setSidebarOpen(false, true);
 }));
 document.querySelector('.category-tabs').addEventListener('keydown', (event) => {
-  const tabs = [...document.querySelectorAll('[data-category]')];
+  const tabs = [...document.querySelectorAll('[data-category-link]')];
   const index = tabs.indexOf(document.activeElement);
-  if (index < 0 || !['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+  if (index < 0 || !['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
   event.preventDefault();
-  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-  navigateCategory(tabs[next].dataset.category);
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1) + tabs.length) % tabs.length;
+  navigateCategory(tabs[next].dataset.categoryLink);
   tabs[next].focus();
 });
 

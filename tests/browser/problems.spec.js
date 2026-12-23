@@ -1,8 +1,8 @@
 import { test, expect } from './fixtures.js';
-import { authorizeAdd } from '../support/login.js';
+import { selectCategory, authorizeAdd } from '../support/login.js';
 
 async function addProblem(page, title, description = '') {
-  await page.getByRole('tab', { name: 'Current known problems', exact: true }).click();
+  await selectCategory(page, 'Current known problems', { exact: true });
   await page.getByRole('button', { name: 'Add problem', exact: true }).click();
   await authorizeAdd(page);
   await page.getByLabel('Problem name', { exact: true }).fill(title);
@@ -22,11 +22,11 @@ test('add problems with details, safely render input, and retain them across dat
   await expect(page.locator('#problems-list img')).toHaveCount(0);
   await expect(page.locator('#problem-count')).toHaveText('1 current problem');
   await expect(page.locator('#problem-save-status')).toContainText('Saved to the restaurant workspace');
-  await page.getByRole('tab', { name: 'Dining room', exact: true }).click();
+  await selectCategory(page, 'Dining room', { exact: true });
   await page.getByLabel('Schedule date').fill('2026-12-17');
   await expect(page.locator('#progress-description')).toHaveText('0 of 11 tasks complete');
   await page.getByRole('button', { name: 'Next day', exact: true }).click();
-  await page.getByRole('tab', { name: 'Current known problems', exact: true }).click();
+  await selectCategory(page, 'Current known problems', { exact: true });
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
@@ -63,7 +63,7 @@ test('problem deletion needs the same exact code each time, supports cancellatio
   await expect(page.locator('#problem-count')).toHaveText('0 current problems');
   await page.reload();
   await expect(page.getByRole('heading', { name: 'No known problems', exact: true })).toBeVisible();
-  await page.getByRole('tab', { name: 'Dining room', exact: true }).click();
+  await selectCategory(page, 'Dining room', { exact: true });
   await page.getByRole('button', { name: 'Delete Clean and set the tables', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Delete task?', exact: true })).toBeVisible();
   await expect(page.locator('#delete-dialog').getByLabel('Security code', { exact: true })).toHaveValue('');
@@ -106,9 +106,9 @@ test('existing cached tasks and completion history survive the problems upgrade'
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).toBeChecked();
   await addProblem(page, 'Loose entrance handle');
   await page.reload();
-  await page.getByRole('tab', { name: 'Dining room', exact: true }).click();
+  await selectCategory(page, 'Dining room', { exact: true });
   await page.getByLabel('Schedule date').fill('2026-12-17');
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).toBeChecked();
-  await page.getByRole('tab', { name: 'Current known problems', exact: true }).click();
+  await selectCategory(page, 'Current known problems', { exact: true });
   await expect(page.getByRole('heading', { name: 'Loose entrance handle', exact: true })).toBeVisible();
 });

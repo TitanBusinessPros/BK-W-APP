@@ -35,7 +35,7 @@ test('a new tab requires the password again even with a remembered Google accoun
   await googleUser(page, 'new-tab');
   await page.getByLabel('Restaurant password', { exact: true }).fill(process.env.TEST_RESTAURANT_PASSWORD);
   await page.getByRole('button', { name: 'Enter app', exact: true }).click();
-  await expect(page.locator('.category-tabs')).toBeVisible();
+  await expect(page.locator('.category-tabs')).toBeAttached();
   const second = await context.newPage();
   await second.goto('/#problems');
   await expect(second.getByLabel('Restaurant password', { exact: true })).toBeVisible();

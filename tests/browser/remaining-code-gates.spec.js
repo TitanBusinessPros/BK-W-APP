@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { authorizeAdd, authorizeEdit } from '../support/login.js';
+import { selectCategory, authorizeAdd, authorizeEdit } from '../support/login.js';
 
 test('remaining add forms and task completion require the action code', async ({ page }) => {
   await page.goto('/#problems');
@@ -11,28 +11,28 @@ test('remaining add forms and task completion require the action code', async ({
   await page.getByRole('button', { name: 'Add to problems' }).click();
   await expect(page.locator('#problems-list')).toContainText('Loose handle');
 
-  await page.getByRole('tab', { name: 'Customer Service Goals' }).click();
+  await selectCategory(page, 'Customer Service Goals');
   await page.getByRole('button', { name: 'Add goal', exact: true }).click();
   await authorizeAdd(page);
   await page.getByLabel('Goal name').fill('Welcome every guest');
   await page.locator('#save-goal').click();
   await expect(page.locator('#goals-list')).toContainText('Welcome every guest');
 
-  await page.getByRole('tab', { name: 'Team Morale' }).click();
+  await selectCategory(page, 'Team Morale');
   await page.locator('#add-topic').click();
   await authorizeAdd(page);
   await page.getByLabel('Topic title').fill('Thank the closing team');
   await page.locator('#save-topic').click();
   await expect(page.locator('#topics-list')).toContainText('Thank the closing team');
 
-  await page.getByRole('tab', { name: 'Future Promotions' }).click();
+  await selectCategory(page, 'Future Promotions');
   await page.locator('#add-promotion').click();
   await authorizeAdd(page);
   await page.getByLabel('Topic title').fill('Weekend offer');
   await page.locator('#save-topic').click();
   await expect(page.locator('#promotions-list')).toContainText('Weekend offer');
 
-  await page.getByRole('tab', { name: 'Dining room' }).click();
+  await selectCategory(page, 'Dining room');
   const task = page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true });
   await task.click();
   await expect(task).not.toBeChecked();

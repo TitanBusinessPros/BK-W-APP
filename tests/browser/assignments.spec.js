@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { authorizeAdd, authorizeEdit } from '../support/login.js';
+import { selectCategory, authorizeAdd, authorizeEdit } from '../support/login.js';
 
 test('dining room and back of house tasks show saved teammate assignments', async ({ page }) => {
   await page.goto('/#dining-room');
@@ -14,7 +14,7 @@ test('dining room and back of house tasks show saved teammate assignments', asyn
   await page.reload();
   await expect(diningTask).toContainText('Assigned to Maria');
 
-  await page.getByRole('tab', { name: 'Back of house' }).click();
+  await selectCategory(page, 'Back of house');
   await page.getByRole('button', { name: 'Add task', exact: true }).click();
   await authorizeAdd(page);
   await page.getByLabel('Task name').fill('Sanitize prep counters');

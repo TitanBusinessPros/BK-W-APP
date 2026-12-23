@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { authorizeAdd, authorizeEdit } from '../support/login.js';
+import { selectCategory, authorizeAdd, authorizeEdit } from '../support/login.js';
 
 test('back of house has its own schedule with add, edit, and code-confirmed delete', async ({ page }) => {
   await page.goto('/#back-of-house');
@@ -25,10 +25,10 @@ test('back of house has its own schedule with add, edit, and code-confirmed dele
   await page.reload();
   await expect(page.getByRole('checkbox', { name: 'Sanitize all prep counters' })).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Dining room' }).click();
+  await selectCategory(page, 'Dining room');
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables' })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Sanitize all prep counters' })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Back of house' }).click();
+  await selectCategory(page, 'Back of house');
   await page.getByRole('button', { name: 'Delete Sanitize all prep counters' }).click();
   await page.locator('#delete-dialog').getByLabel('Security code').fill('wrong');
   await page.getByRole('button', { name: 'Delete task', exact: true }).click();

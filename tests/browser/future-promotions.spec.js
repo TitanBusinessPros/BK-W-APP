@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { authorizeAdd, authorizeEdit } from '../support/login.js';
+import { selectCategory, authorizeAdd, authorizeEdit } from '../support/login.js';
 
 test('future promotions topics can be added, edited, and deleted separately', async ({ page }) => {
   await page.goto('/#future-promotions');
@@ -10,9 +10,9 @@ test('future promotions topics can be added, edited, and deleted separately', as
   await page.getByLabel('Topic details').fill('Plan a limited offer.\n\nPrepare signs for the team.');
   await page.locator('#save-topic').click();
   await expect(page.locator('#promotions-list').getByRole('heading', { name: 'Winter offer' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Team Morale' }).click();
+  await selectCategory(page, 'Team Morale');
   await expect(page.locator('#topics-list').getByRole('heading', { name: 'Winter offer' })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Future Promotions' }).click();
+  await selectCategory(page, 'Future Promotions');
   await page.locator('#promotions-list').getByRole('button', { name: 'Edit topic: Winter offer' }).click();
   await authorizeEdit(page);
   await page.getByLabel('Topic title').fill('Winter meal offer');

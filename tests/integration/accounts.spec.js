@@ -1,13 +1,13 @@
 import { test, expect } from '@playwright/test';
-import { authorizeAdd, openTestWorkspace, setTaskCompletion } from '../support/login.js';
+import { selectCategory, authorizeAdd, openTestWorkspace, setTaskCompletion } from '../support/login.js';
 
 async function signIn(page, email, name='Test Cleaner') {
   await openTestWorkspace(page, email);
-  await expect(page.locator('.category-tabs')).toBeVisible();
+  await expect(page.locator('.category-tabs')).toBeAttached();
   await expect(page.locator('#save-status')).toContainText('Saved to the restaurant workspace');
 }
 async function addProblem(page,title){
- await page.getByRole('tab',{name:'Current known problems',exact:true}).click();
+ await selectCategory(page, 'Current known problems', { exact: true });
  await page.getByRole('button',{name:'Add problem',exact:true}).click();
  await authorizeAdd(page);
  await page.getByLabel('Problem name',{exact:true}).fill(title);
@@ -44,7 +44,7 @@ test('owner edits sync across devices and viewers cannot edit',async({page,brows
    await second.getByRole('button',{name:'Delete problem',exact:true}).click();
    await expect(page.getByRole('heading',{name:'Loose handle',exact:true})).toHaveCount(0);
  }finally{await secondContext.close();}
- await page.getByRole('tab',{name:'Dining room',exact:true}).click();
+ await selectCategory(page, 'Dining room', { exact: true });
  await setTaskCompletion(page, page.getByRole('checkbox',{name:'Clean and set the tables',exact:true}), true);
  await expect(page.locator('#save-status')).toContainText('Saved to the restaurant workspace');
  await addProblem(page,'Shared across accounts');
@@ -55,7 +55,7 @@ test('owner edits sync across devices and viewers cannot edit',async({page,brows
  await expect(page.getByRole('checkbox',{name:'Clean and set the tables',exact:true})).toBeChecked();
  await expect(page.getByRole('button',{name:'Add problem',exact:true})).toBeHidden();
  await expect(page.getByRole('checkbox',{name:'Clean and set the tables',exact:true})).toBeDisabled();
- await page.getByRole('tab',{name:'Current known problems',exact:true}).click();
+ await selectCategory(page, 'Current known problems', { exact: true });
  await expect(page.getByRole('heading',{name:'Shared across accounts',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Edit problem: Shared across accounts',exact:true})).toBeHidden();
  const viewerToken=await page.evaluate(async()=>{const {auth}=await import('/src/auth.js');return auth.currentUser.getIdToken();});
@@ -115,20 +115,20 @@ test('recovers earlier posts after a failed first import and shares every catego
  }, title);
  await page.reload();
  await expect(page.locator('#save-status')).toContainText('Saved to the restaurant workspace');
- await page.getByRole('tab',{name:'Current known problems',exact:true}).click();
+ await selectCategory(page, 'Current known problems', { exact: true });
  await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
  const otherContext = await browser.newContext({baseURL:'http://127.0.0.1:4174'});
  try {
    const other = await otherContext.newPage();
    await other.goto('/#problems');
    await signIn(other, `viewer-${Date.now()}@example.test`, 'Other Cleaner');
-   await other.getByRole('tab',{name:'Dining room',exact:true}).click();
+   await selectCategory(other, 'Dining room', { exact: true });
    await expect(other.getByRole('checkbox',{name:`${title} task`,exact:true})).toBeChecked();
-   await other.getByRole('tab',{name:'Current known problems',exact:true}).click();
+   await selectCategory(other, 'Current known problems', { exact: true });
    await expect(other.getByRole('heading',{name:title,exact:true})).toBeVisible();
-   await other.getByRole('tab',{name:'Customer Service Goals',exact:true}).click();
+   await selectCategory(other, 'Customer Service Goals', { exact: true });
    await expect(other.getByRole('heading',{name:`${title} goal`,exact:true})).toBeVisible();
-   await other.getByRole('tab',{name:'Team Morale',exact:true}).click();
+   await selectCategory(other, 'Team Morale', { exact: true });
    await expect(other.getByRole('heading',{name:`${title} morale`,exact:true})).toBeVisible();
  } finally { await otherContext.close(); }
 });

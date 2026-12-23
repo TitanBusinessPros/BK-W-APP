@@ -19,6 +19,7 @@ const paths = {
   logout: '<path d="M9 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4m6-13 5 5-5 5m-7-5h12"/>',
   trash: '<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   leaf: '<path d="M20 3C10 2 3 7 5 14c2 7 15 5 15-11ZM4 21l10-11"/>',
   alert: '<path d="m10.3 4-8 14a2 2 0 0 0 1.7 3h16a2 2 0 0 0 1.7-3l-8-14a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/>',
 };
@@ -29,18 +30,19 @@ export const escape = (value = '') => String(value).replace(/[&<>"']/g, (char) =
 
 export function pageTemplate(date) {
   return `
-  <aside class="sidebar">
+  <aside class="sidebar" id="workspace-sidebar">
     <a class="brand" href="#" aria-label="${APP_NAME} home"><img class="brand-logo" src="${import.meta.env.BASE_URL}images/restaurant-management-emblem.png" alt="" width="58" height="58"><span class="brand-name">${APP_NAME}</span></a>
+    <button class="icon-button sidebar-close" type="button" aria-label="Close categories">${icon('close')}</button>
     <div class="workspace"><span class="workspace-icon">${icon('coffee')}</span><span><strong>Restaurant workspace</strong><small>The details make the difference.</small></span></div>
     <p class="nav-label">WORKSPACE</p>
-    <nav aria-label="Workspace">${CATEGORIES.map((category) => `<a class="nav-item" href="#${category.id}" data-category-link="${category.id}" aria-label="${category.label}">${icon(category.icon)} <span>${category.label}</span></a>`).join('')}</nav>
+    <nav class="category-tabs" role="tablist" aria-orientation="vertical" aria-label="Restaurant categories">${CATEGORIES.map((category, index) => `<a class="nav-item" id="category-tab-${category.id}" href="#${category.id}" data-category-link="${category.id}" role="tab" aria-label="${category.label}" aria-selected="${index === 0}" aria-controls="category-panel-${category.id}" tabindex="${index === 0 ? 0 : -1}">${icon(category.icon)} <span>${category.label}</span></a>`).join('')}</nav>
     <div class="sidebar-note">${icon('leaf')}<p>A little care.<br><strong>A better every day.</strong></p><span>Keep your space guest-ready,<br>one task at a time.</span></div>
     <div class="sidebar-footer"><span class="connection-dot"></span> ${APP_NAME}</div>
   </aside>
+  <div class="sidebar-backdrop" hidden></div>
   <div class="main-shell">
-    <header class="topbar"><div class="breadcrumb">Workspace ${icon('chevron')} <strong id="current-category">Dining room</strong></div><div class="topbar-actions"><div class="language-toggle" role="group" aria-label="English / Español"><button type="button" data-language="en" lang="en" aria-pressed="true">English</button><button type="button" data-language="es" lang="es" aria-pressed="false">Español</button></div><div id="account" class="account"></div></div></header>
+    <header class="topbar"><button class="button sidebar-open" type="button" aria-controls="workspace-sidebar" aria-expanded="false">${icon('menu')} Categories</button><div class="breadcrumb">Workspace ${icon('chevron')} <strong id="current-category">Dining room</strong></div><div class="topbar-actions"><div class="language-toggle" role="group" aria-label="English / Español"><button type="button" data-language="en" lang="en" aria-pressed="true">English</button><button type="button" data-language="es" lang="es" aria-pressed="false">Español</button></div><div id="account" class="account"></div></div></header>
     <main>
-      <div class="category-tabs" role="tablist" aria-label="Restaurant categories">${CATEGORIES.map((category, index) => `<button class="category-tab" id="category-tab-${category.id}" data-category="${category.id}" type="button" role="tab" aria-selected="${index === 0}" aria-controls="category-panel-${category.id}" tabindex="${index === 0 ? 0 : -1}">${icon(category.icon)} <span>${category.label}</span></button>`).join('')}</div>
       <div id="category-panel-dining-room" data-category-panel="dining-room" role="tabpanel" aria-labelledby="category-tab-dining-room">
       <div class="page-intro"><div><p class="eyebrow">A LITTLE CARE GOES A LONG WAY</p><h1>Dining room</h1><p class="muted">A fresh space for every guest, every day.</p></div><button class="button primary" id="add-task">${icon('plus')} Add task</button></div>
       <section class="welcome-card" aria-labelledby="welcome-title"><div class="welcome-copy"><span class="pill">${icon('sparkles')} THE DAILY RESET</span><h2 id="welcome-title">A clean room.<br>A great first impression.</h2><p>Small routines, thoughtful details.<br>Let’s get the dining room ready for a great service.</p><a href="#schedule" class="text-link">Your cleaning schedule ${icon('arrow')}</a></div><img class="food-hero-art" src="${import.meta.env.BASE_URL}art/restaurant-spread.webp" alt="Illustrated restaurant favorites" width="1200" height="675"></section>

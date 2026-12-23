@@ -149,6 +149,8 @@ const spanish = {
   'Add a solution before marking this problem resolved.': 'Agrega una solución antes de marcar este problema como resuelto.',
   'Please check the solution details.': 'Revisa los datos de la solución.',
   'Restaurant categories': 'Categorías del restaurante',
+  'Categories': 'Categorías',
+  'Close categories': 'Cerrar categorías',
   'Known problems': 'Problemas conocidos',
   'Current known problems': 'Problemas actuales conocidos',
   'Keep track of issues that need attention around the restaurant.': 'Registra los problemas del restaurante que necesitan atención.',

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures.js';
-import { authorizeAdd, authorizeEdit } from '../support/login.js';
+import { selectCategory, authorizeAdd, authorizeEdit } from '../support/login.js';
 
 test('customer service goals can be edited, solved, and deleted only with the code', async ({ page }) => {
   await page.goto('/#customer-service-goals');
@@ -43,7 +43,7 @@ test('existing problems and starter cleaning charts can be edited', async ({ pag
   await expect(page.getByRole('checkbox', { name: 'Clean and prepare tables' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('checkbox', { name: 'Clean and prepare tables' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Current known problems' }).click();
+  await selectCategory(page, 'Current known problems');
   await page.getByRole('button', { name: 'Add problem' }).click();
   await authorizeAdd(page);
   await page.getByLabel('Problem name').fill('Loose handle');

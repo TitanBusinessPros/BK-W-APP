@@ -1,25 +1,27 @@
 import { test, expect } from './fixtures.js';
-import { authorizeAdd, setTaskCompletion } from '../support/login.js';
+import { authorizeAdd, openCategoryNavigation, selectCategory, setTaskCompletion } from '../support/login.js';
 
 test('each category shows only its own content and switching keeps schedule state', async ({ page }) => {
   await page.goto('/');
+  await openCategoryNavigation(page);
   const dining = page.getByRole('tab', { name: 'Dining room', exact: true });
   const problems = page.getByRole('tab', { name: 'Current known problems', exact: true });
   await expect(dining).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#category-panel-dining-room')).toBeVisible();
   await expect(page.locator('#category-panel-problems')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Add problem', exact: true })).toHaveCount(0);
+  if (await page.locator('.sidebar-close').isVisible()) await page.locator('.sidebar-close').click();
   await page.getByLabel('Schedule date').fill('2026-12-17');
   await page.getByRole('tab', { name: 'Opening', exact: false }).click();
   await setTaskCompletion(page, page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true }), true);
-  await problems.click();
+  await selectCategory(page, 'Current known problems', { exact: true });
   await expect(page).toHaveURL(/#problems$/);
   await expect(page.locator('#category-panel-problems')).toBeVisible();
   await expect(page.locator('#category-panel-dining-room')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Add task', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Current known problems', exact: true, level: 1 })).toBeVisible();
   await expect(page.locator('#current-category')).toHaveText('Current known problems');
-  await dining.click();
+  await selectCategory(page, 'Dining room', { exact: true });
   await expect(page.getByLabel('Schedule date')).toHaveValue('2026-12-17');
   await expect(page.getByRole('tab', { name: 'Opening' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('checkbox', { name: 'Clean and set the tables', exact: true })).toBeChecked();
@@ -27,11 +29,11 @@ test('each category shows only its own content and switching keeps schedule stat
 
 test('direct category links, reload, back and forward preserve the correct visible page', async ({ page }) => {
   await page.goto('/#problems');
-  await expect(page.getByRole('tab', { name: 'Current known problems', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#category-tab-problems')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#category-panel-dining-room')).toBeHidden();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Current known problems', level: 1, exact: true })).toBeVisible();
-  await page.getByRole('tab', { name: 'Dining room', exact: true }).click();
+  await selectCategory(page, 'Dining room', { exact: true });
   await expect(page).toHaveURL(/#dining-room$/);
   await page.goBack();
   await expect(page.locator('#category-panel-problems')).toBeVisible();
@@ -46,6 +48,7 @@ test('direct category links, reload, back and forward preserve the correct visib
 test('category tabs work with the keyboard and preserve Spanish labels', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Español', exact: true }).click();
+  await openCategoryNavigation(page);
   const dining = page.getByRole('tab', { name: 'Comedor', exact: true });
   const backOfHouse = page.getByRole('tab', { name: 'Área de cocina', exact: true });
   const problems = page.getByRole('tab', { name: 'Problemas actuales conocidos', exact: true });
@@ -57,11 +60,13 @@ test('category tabs work with the keyboard and preserve Spanish labels', async (
   await expect(problems).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#current-category')).toHaveText('Problemas actuales conocidos');
   await expect(page).toHaveTitle('Problemas actuales conocidos · General Managment Restaurant Helper 1.0');
+  if (await page.locator('.sidebar-close').isVisible()) await page.locator('.sidebar-close').click();
   await page.getByRole('button', { name: 'Agregar problema', exact: true }).click();
   await authorizeAdd(page);
   await page.getByLabel('Nombre del problema', { exact: true }).fill('Manija suelta');
   await page.getByRole('button', { name: 'Agregar a problemas', exact: true }).click();
   await page.getByRole('button', { name: 'Cerrar aviso' }).click();
+  await openCategoryNavigation(page);
   await problems.focus();
   await page.keyboard.press('Home');
   await expect(dining).toBeFocused();
@@ -72,9 +77,10 @@ test('category tabs work with the keyboard and preserve Spanish labels', async (
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('tab', { name: 'Objetivos de servicio al cliente', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowLeft');
+  if (await page.locator('.sidebar-close').isVisible()) await page.locator('.sidebar-close').click();
   await expect(page.getByRole('heading', { name: 'Manija suelta', exact: true })).toBeVisible();
   await page.reload();
-  await expect(problems).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#category-tab-problems')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('heading', { name: 'Manija suelta', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
